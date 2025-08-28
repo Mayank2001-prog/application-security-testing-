@@ -180,3 +180,125 @@ class AttackMonitor:
             'error_summary': self.get_error_summary(),
             'timestamp': datetime.now().isoformat()
         }
+    
+    def get_network_traffic(self) -> Dict[str, Any]:
+        """Get network traffic analysis"""
+        with self.lock:
+            # Calculate traffic patterns
+            recent_traffic = self.get_recent_activity(60)  # Last minute
+            
+            # Group by time intervals (10-second buckets)
+            traffic_buckets = defaultdict(lambda: {'packets': 0, 'bytes': 0})
+            current_time = time.time()
+            
+            for entry in recent_traffic:
+                bucket = int((current_time - entry['timestamp']) / 10) * 10
+                traffic_buckets[bucket]['packets'] += entry['packets']
+                traffic_buckets[bucket]['bytes'] += entry['bytes']
+            
+            # Calculate traffic trends
+            if len(traffic_buckets) > 1:
+                buckets = sorted(traffic_buckets.keys())
+                if len(buckets) >= 2:
+                    recent_packets = traffic_buckets[buckets[0]]['packets']
+                    previous_packets = traffic_buckets[buckets[1]]['packets']
+                    packet_trend = ((recent_packets - previous_packets) / max(previous_packets, 1)) * 100
+                else:
+                    packet_trend = 0
+            else:
+                packet_trend = 0
+            
+            return {
+                'current_traffic': {
+                    'packets_per_second': sum(b['packets'] for b in traffic_buckets.values()) / 60,
+                    'bytes_per_second': sum(b['bytes'] for b in traffic_buckets.values()) / 60,
+                    'packet_trend_percent': packet_trend
+                },
+                'traffic_buckets': dict(traffic_buckets),
+                'total_interfaces': len(self.get_network_interfaces()),
+                'timestamp': datetime.now().isoformat()
+            }
+    
+    def get_performance_metrics(self) -> Dict[str, Any]:
+        """Get performance metrics and analysis"""
+        with self.lock:
+            # Calculate attack success rates
+            total_attacks = self.global_stats['total_attacks']
+            successful_attacks = sum(1 for stats in self.attack_stats.values() 
+                                   if stats.get('status') == 'completed')
+            
+            # Calculate efficiency metrics
+            if total_attacks > 0:
+                success_rate = (successful_attacks / total_attacks) * 100
+                avg_duration = sum(stats.get('duration', 0) for stats in self.attack_stats.values()) / total_attacks
+            else:
+                success_rate = 0
+                avg_duration = 0
+            
+            # Calculate resource utilization
+            active_attacks = self.global_stats['active_attacks']
+            if active_attacks > 0:
+                avg_packets_per_active = self.global_stats['total_packets_sent'] / active_attacks
+                avg_bytes_per_active = self.global_stats['total_bytes_sent'] / active_attacks
+            else:
+                avg_packets_per_active = 0
+                avg_bytes_per_active = 0
+            
+            return {
+                'success_rate': success_rate,
+                'average_duration': avg_duration,
+                'efficiency': {
+                    'packets_per_active_attack': avg_packets_per_active,
+                    'bytes_per_active_attack': avg_bytes_per_active,
+                    'attacks_per_minute': len(self.get_recent_activity(60))
+                },
+                'resource_utilization': {
+                    'active_attacks': active_attacks,
+                    'total_attacks': total_attacks,
+                    'uptime_hours': (time.time() - self.global_stats['start_time']) / 3600
+                },
+                'timestamp': datetime.now().isoformat()
+            }
+    
+    def get_network_interfaces(self) -> List[str]:
+        """Get list of network interfaces"""
+        try:
+            import netifaces
+            return netifaces.interfaces()
+        except ImportError:
+            return ['eth0', 'lo']  # Fallback
+    
+    def get_attack_performance_summary(self) -> Dict[str, Any]:
+        """Get detailed attack performance summary"""
+        with self.lock:
+            attack_types = defaultdict(lambda: {
+                'count': 0,
+                'total_packets': 0,
+                'total_bytes': 0,
+                'avg_duration': 0,
+                'success_count': 0
+            })
+            
+            for attack_id, stats in self.attack_stats.items():
+                # Extract attack type from ID (e.g., "http_flood_123" -> "http_flood")
+                attack_type = attack_id.split('_')[0] if '_' in attack_id else 'unknown'
+                
+                attack_types[attack_type]['count'] += 1
+                attack_types[attack_type]['total_packets'] += stats.get('packets_sent', 0)
+                attack_types[attack_type]['total_bytes'] += stats.get('bytes_sent', 0)
+                
+                if stats.get('status') == 'completed':
+                    attack_types[attack_type]['success_count'] += 1
+            
+            # Calculate averages
+            for attack_type, data in attack_types.items():
+                if data['count'] > 0:
+                    data['avg_duration'] = sum(
+                        stats.get('duration', 0) for attack_id, stats in self.attack_stats.items()
+                        if attack_id.startswith(attack_type)
+                    ) / data['count']
+            
+            return {
+                'attack_types': dict(attack_types),
+                'timestamp': datetime.now().isoformat()
+            }

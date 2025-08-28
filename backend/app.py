@@ -310,6 +310,29 @@ def get_attack_types():
         logger.error(f"Error getting attack types: {str(e)}")
         return jsonify({'error': str(e)}), 500
 
+@app.route('/monitoring')
+def monitoring_page():
+    """Monitoring page endpoint"""
+    try:
+        # Get comprehensive monitoring data
+        monitoring_data = {
+            'system_info': {
+                'cpu_percent': psutil.cpu_percent(),
+                'memory_percent': psutil.virtual_memory().percent,
+                'memory_available': psutil.virtual_memory().available,
+                'network_interfaces': len(netifaces.interfaces()),
+                'timestamp': datetime.now().isoformat()
+            },
+            'active_attacks': active_attacks,
+            'attack_statistics': attack_monitor.get_statistics(),
+            'network_traffic': attack_monitor.get_network_traffic(),
+            'performance_metrics': attack_monitor.get_performance_metrics()
+        }
+        return jsonify(monitoring_data), 200
+    except Exception as e:
+        logger.error(f"Error getting monitoring data: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
 @app.route('/monitoring/stats')
 def get_monitoring_stats():
     """Get monitoring statistics"""
@@ -318,6 +341,26 @@ def get_monitoring_stats():
         return jsonify(stats), 200
     except Exception as e:
         logger.error(f"Error getting monitoring stats: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/monitoring/network-traffic')
+def get_network_traffic():
+    """Get network traffic statistics"""
+    try:
+        traffic = attack_monitor.get_network_traffic()
+        return jsonify(traffic), 200
+    except Exception as e:
+        logger.error(f"Error getting network traffic: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/monitoring/performance')
+def get_performance_metrics():
+    """Get performance metrics"""
+    try:
+        metrics = attack_monitor.get_performance_metrics()
+        return jsonify(metrics), 200
+    except Exception as e:
+        logger.error(f"Error getting performance metrics: {str(e)}")
         return jsonify({'error': str(e)}), 500
 
 # WebSocket events
