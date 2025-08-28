@@ -1,0 +1,257 @@
+import React, { useState, useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import {
+  Box,
+  AppBar,
+  Toolbar,
+  Typography,
+  Container,
+  Alert,
+  Snackbar,
+  IconButton,
+  Tooltip,
+  Button,
+} from '@mui/material';
+import {
+  Security as SecurityIcon,
+  Warning as WarningIcon,
+  Info as InfoIcon,
+} from '@mui/icons-material';
+
+// Components
+import Dashboard from './components/Dashboard';
+import AttackPanel from './components/AttackPanel';
+import Monitoring from './components/Monitoring';
+import Settings from './components/Settings';
+import Navigation from './components/Navigation';
+
+// Services
+import { socketService } from './services/socketService';
+import { apiService } from './services/apiService';
+
+// Types
+import { AttackType, AttackStatus, SystemInfo } from './types';
+
+function App() {
+  const [connected, setConnected] = useState(false);
+  const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
+  const [activeAttacks, setActiveAttacks] = useState<AttackStatus[]>([]);
+  const [notification, setNotification] = useState<{
+    message: string;
+    type: 'success' | 'error' | 'warning' | 'info';
+  } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const showNotification = (message: string, type: 'success' | 'error' | 'warning' | 'info') => {
+    setNotification({ message, type });
+  };
+
+  const handleCloseNotification = () => {
+    setNotification(null);
+  };
+
+  const updateAttackStatus = (data: any) => {
+    setActiveAttacks(prev => {
+      const updated = [...prev];
+      const index = updated.findIndex(attack => attack.id === data.attack_id);
+      
+      if (index >= 0) {
+        updated[index] = { ...updated[index], ...data.data };
+      } else {
+        updated.push(data.data);
+      }
+      
+      return updated;
+    });
+  };
+
+  const loadInitialData = async () => {
+    try {
+      // Load system info
+      const sysInfo = await apiService.getSystemInfo();
+      setSystemInfo(sysInfo);
+    } catch (error) {
+      console.log('System info not available yet:', error);
+      // Don't show error notification for initial load
+    }
+
+    try {
+      // Load active attacks
+      const attacks = await apiService.getAttackStatus();
+      setActiveAttacks(Object.values(attacks));
+    } catch (error) {
+      console.log('Attack status not available yet:', error);
+      // Don't show error notification for initial load
+    }
+  };
+
+  useEffect(() => {
+    try {
+      // Initialize socket connection
+      socketService.connect();
+      
+      // Socket event listeners
+      socketService.on('connected', () => {
+        setConnected(true);
+        showNotification('Connected to server', 'success');
+      });
+
+      socketService.on('disconnect', () => {
+        setConnected(false);
+        showNotification('Disconnected from server', 'warning');
+      });
+
+      socketService.on('attack_update', (data: any) => {
+        updateAttackStatus(data);
+      });
+
+      socketService.on('system_update', (data: any) => {
+        setSystemInfo(data);
+      });
+
+      // Load initial data
+      loadInitialData();
+    } catch (err) {
+      setError('Failed to initialize app');
+      console.error('App initialization error:', err);
+    }
+
+    return () => {
+      try {
+        socketService.disconnect();
+      } catch (err) {
+        console.error('Error disconnecting socket:', err);
+      }
+    };
+  }, []);
+
+
+
+  return (
+    <Router>
+      <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+        {/* Header */}
+        <AppBar position="static" elevation={0}>
+          <Toolbar>
+            <SecurityIcon sx={{ mr: 2, color: '#ff4444' }} />
+            <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
+              DoS/DDoS Tester
+            </Typography>
+            
+            {/* Connection Status */}
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <Tooltip title={connected ? 'Connected' : 'Disconnected'}>
+                <Box
+                  sx={{
+                    width: 12,
+                    height: 12,
+                    borderRadius: '50%',
+                    backgroundColor: connected ? '#00ff44' : '#ff4444',
+                    border: '2px solid #fff',
+                  }}
+                />
+              </Tooltip>
+              
+              {!connected && (
+                <Tooltip title="Server Connection Issues">
+                  <IconButton size="small" color="warning">
+                    <WarningIcon />
+                  </IconButton>
+                </Tooltip>
+              )}
+            </Box>
+          </Toolbar>
+        </AppBar>
+
+        {/* Main Content */}
+        <Box sx={{ display: 'flex', flex: 1 }}>
+          {/* Navigation Sidebar */}
+          <Navigation />
+
+          {/* Content Area */}
+          <Box component="main" sx={{ flexGrow: 1, p: 3 }}>
+            <Container maxWidth="xl">
+              {error ? (
+                <Box sx={{ p: 3, textAlign: 'center' }}>
+                  <Typography variant="h5" color="error" gutterBottom>
+                    Application Error
+                  </Typography>
+                  <Typography variant="body1" color="text.secondary">
+                    {error}
+                  </Typography>
+                  <Button 
+                    variant="contained" 
+                    onClick={() => window.location.reload()}
+                    sx={{ mt: 2 }}
+                  >
+                    Reload Page
+                  </Button>
+                </Box>
+              ) : (
+              <Routes>
+                <Route 
+                  path="/" 
+                  element={
+                    <Dashboard 
+                      systemInfo={systemInfo}
+                      activeAttacks={activeAttacks}
+                      onShowNotification={showNotification}
+                    />
+                  } 
+                />
+                <Route 
+                  path="/attack" 
+                  element={
+                    <AttackPanel 
+                      onShowNotification={showNotification}
+                      onAttackUpdate={updateAttackStatus}
+                    />
+                  } 
+                />
+                <Route 
+                  path="/monitoring" 
+                  element={
+                    <Monitoring 
+                      activeAttacks={activeAttacks}
+                      systemInfo={systemInfo}
+                    />
+                  } 
+                />
+                <Route 
+                  path="/settings" 
+                  element={
+                    <Settings 
+                      onShowNotification={showNotification}
+                    />
+                  } 
+                />
+              </Routes>
+              )}
+            </Container>
+          </Box>
+        </Box>
+
+        {/* Notifications */}
+        {notification && (
+          <Snackbar
+            open={true}
+            autoHideDuration={6000}
+            onClose={handleCloseNotification}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          >
+            <Alert
+              onClose={handleCloseNotification}
+              severity={notification.type}
+              variant="filled"
+              sx={{ width: '100%' }}
+            >
+              {notification.message}
+            </Alert>
+          </Snackbar>
+        )}
+      </Box>
+    </Router>
+  );
+}
+
+export default App;
