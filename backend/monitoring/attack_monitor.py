@@ -74,24 +74,28 @@ class AttackMonitor:
             })
     
     def get_attack_stats(self, attack_id: str) -> Dict[str, Any]:
-        """Get statistics for a specific attack"""
+        """Get real-time statistics for a specific attack"""
         with self.lock:
             if attack_id in self.attack_stats:
                 stats = self.attack_stats[attack_id].copy()
                 
-                # Calculate duration
-                if 'end_time' in stats:
-                    stats['duration'] = stats['end_time'] - stats['start_time']
-                else:
-                    stats['duration'] = time.time() - stats['start_time']
-                
-                # Calculate rates
-                if stats['duration'] > 0:
-                    stats['packets_per_second'] = stats['packets_sent'] / stats['duration']
-                    stats['bytes_per_second'] = stats['bytes_sent'] / stats['duration']
-                else:
-                    stats['packets_per_second'] = 0
-                    stats['bytes_per_second'] = 0
+                # Calculate real-time metrics
+                if 'start_time' in stats:
+                    current_time = time.time()
+                    stats['duration'] = current_time - stats['start_time']
+                    
+                    if stats['duration'] > 0:
+                        stats['packets_per_second'] = stats['packets_sent'] / stats['duration']
+                        stats['bytes_per_second'] = stats['bytes_sent'] / stats['duration']
+                        stats['efficiency'] = stats['packets_sent'] / stats['duration']
+                    else:
+                        stats['packets_per_second'] = 0
+                        stats['bytes_per_second'] = 0
+                        stats['efficiency'] = 0
+                    
+                    # Add real-time status
+                    stats['is_running'] = stats.get('status') == 'running'
+                    stats['progress_percent'] = min(100, (stats['packets_sent'] / max(stats.get('target_packets', 1000), 1)) * 100)
                 
                 return stats
             return {}

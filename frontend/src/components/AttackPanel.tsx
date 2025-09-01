@@ -15,6 +15,7 @@ import {
   Divider,
   FormControlLabel,
   Switch,
+  LinearProgress,
 } from '@mui/material';
 import {
   PlayArrow as PlayIcon,
@@ -22,6 +23,7 @@ import {
 } from '@mui/icons-material';
 import { AttackType, AttackFormData, AttackTarget } from '../types';
 import { apiService } from '../services/apiService';
+import { socketService } from '../services/socketService';
 
 interface AttackPanelProps {
   onShowNotification: (message: string, type: 'success' | 'error' | 'warning' | 'info') => void;
@@ -39,6 +41,11 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
   });
   const [params, setParams] = useState<Record<string, any>>({});
   const [loading, setLoading] = useState(false);
+  const [manualMode, setManualMode] = useState(false);
+  const [attackStatus, setAttackStatus] = useState<any>(null);
+  const [currentAttackId, setCurrentAttackId] = useState<string | null>(null);
+  // Add socket status indicator
+  const [socketConnected, setSocketConnected] = useState(false);
 
   const loadAttackTypes = useCallback(async () => {
     try {
@@ -52,6 +59,25 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
   useEffect(() => {
     loadAttackTypes();
   }, [loadAttackTypes]);
+
+  useEffect(() => {
+    // Listen for real-time attack updates
+    socketService.on('attack_update', (data) => {
+      if (data.attack_id === currentAttackId) {
+        setAttackStatus(data);
+      }
+    });
+
+    // Check socket connection status
+    const checkConnection = () => {
+      setSocketConnected(socketService.isConnected());
+    };
+    
+    checkConnection();
+    const interval = setInterval(checkConnection, 1000);
+    
+    return () => clearInterval(interval);
+  }, [currentAttackId]);
 
   const handleAttackTypeChange = (attackTypeId: string) => {
     setSelectedAttackType(attackTypeId);
@@ -96,6 +122,9 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
       
       if (result.success) {
         onShowNotification(`Attack started successfully!`, 'success');
+        // Fix: Use optional chaining and fallback
+        const attackId = (result as any).attack_id || result.data?.attack_id || `attack_${Date.now()}`;
+        setCurrentAttackId(attackId);
         // Reset form
         setSelectedAttackType('');
         setTarget({ host: '', port: 80, path: '/', use_ssl: false });
@@ -181,6 +210,15 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
     }
   };
 
+  const formatBytes = (bytes: number, decimals = 2) => {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const dm = decimals < 0 ? 0 : decimals;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+  };
+
   return (
     <Box>
       {/* Header */}
@@ -200,6 +238,42 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
           Ensure you have permission to test the target system.
         </Typography>
       </Alert>
+
+      {/* Manual Mode Toggle */}
+      <Card sx={{ mb: 3 }}>
+        <CardContent>
+          <Typography variant="h6" gutterBottom>
+            Attack Mode Configuration
+          </Typography>
+          <FormControlLabel
+            control={
+              <Switch
+                checked={manualMode}
+                onChange={(e) => setManualMode(e.target.checked)}
+                color="primary"
+              />
+            }
+            label="Manual Mode - Full control over attack parameters and timing"
+          />
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            {manualMode 
+              ? 'Manual mode enabled - You can fine-tune all attack parameters and control timing precisely'
+              : 'Automatic mode - System optimizes parameters for maximum effectiveness'
+            }
+          </Typography>
+        </CardContent>
+      </Card>
+
+      {/* Add socket status indicator */}
+      {socketConnected ? (
+        <Alert severity="success" sx={{ mb: 2 }}>
+          ✅ Real-time monitoring connected
+        </Alert>
+      ) : (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          ⚠️ Real-time monitoring disconnected
+        </Alert>
+      )}
 
       <Grid container spacing={3}>
         {/* Attack Configuration */}
@@ -364,6 +438,46 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
           </Card>
         </Grid>
       </Grid>
+
+      {/* Real-time monitoring display */}
+      {attackStatus && (
+        <Card sx={{ mt: 2, backgroundColor: '#f0f8ff' }}>
+          <CardContent>
+            <Typography variant="h6" gutterBottom>
+              🚀 Attack in Progress - Real-Time Monitoring
+            </Typography>
+            
+            <Grid container spacing={2}>
+              <Grid item xs={6}>
+                <Typography variant="body2">
+                  📊 Packets Sent: {attackStatus.attack_stats?.packets_sent || 0}
+                </Typography>
+                <Typography variant="body2">
+                  📈 Packets/sec: {attackStatus.attack_stats?.packets_per_second?.toFixed(1) || 0}
+                </Typography>
+              </Grid>
+              <Grid item xs={6}>
+                <Typography variant="body2">
+                  💾 Bytes Sent: {formatBytes(attackStatus.attack_stats?.bytes_sent || 0)}
+                </Typography>
+                <Typography variant="body2">
+                  ⚡ Efficiency: {attackStatus.attack_stats?.efficiency?.toFixed(2) || 0}
+                </Typography>
+              </Grid>
+            </Grid>
+            
+            <LinearProgress 
+              variant="determinate" 
+              value={attackStatus.attack_stats?.progress_percent || 0}
+              sx={{ mt: 2, height: 10 }}
+            />
+            
+            <Typography variant="body2" sx={{ mt: 1 }}>
+              Progress: {attackStatus.attack_stats?.progress_percent?.toFixed(1) || 0}%
+            </Typography>
+          </CardContent>
+        </Card>
+      )}
     </Box>
   );
 };

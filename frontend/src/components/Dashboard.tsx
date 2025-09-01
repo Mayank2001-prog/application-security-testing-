@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Box,
   Grid,
@@ -11,6 +12,8 @@ import {
   Button,
   IconButton,
   Tooltip,
+  Switch,
+  FormControlLabel,
 } from '@mui/material';
 import {
   Memory as MemoryIcon,
@@ -20,6 +23,7 @@ import {
   PlayArrow as PlayIcon,
   Stop as StopIcon,
   Refresh as RefreshIcon,
+  Settings as SettingsIcon,
 } from '@mui/icons-material';
 import { SystemInfo, AttackStatus } from '../types';
 // import { apiService } from '../services/apiService';
@@ -36,6 +40,8 @@ const Dashboard: React.FC<DashboardProps> = ({
   onShowNotification 
 }) => {
   const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
+  const [manualMode, setManualMode] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -44,6 +50,22 @@ const Dashboard: React.FC<DashboardProps> = ({
 
     return () => clearInterval(interval);
   }, []);
+
+  const handleLaunchAttack = () => {
+    navigate('/attacks');
+  };
+
+  const handleViewMonitoring = () => {
+    navigate('/monitoring');
+  };
+
+  const handleManualModeToggle = () => {
+    setManualMode(!manualMode);
+    onShowNotification(
+      `Manual mode ${!manualMode ? 'enabled' : 'disabled'}`, 
+      'info'
+    );
+  };
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -275,6 +297,34 @@ const Dashboard: React.FC<DashboardProps> = ({
         )}
       </Box>
 
+      {/* Manual Mode Toggle */}
+      <Box sx={{ mb: 3 }}>
+        <Typography variant="h5" component="h2" gutterBottom>
+          Attack Configuration
+        </Typography>
+        <FormControlLabel
+          control={
+            <Switch
+              checked={manualMode}
+              onChange={handleManualModeToggle}
+              color="primary"
+            />
+          }
+          label={
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <SettingsIcon fontSize="small" />
+              Manual Mode
+            </Box>
+          }
+        />
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          {manualMode 
+            ? 'Manual mode enabled - You have full control over attack parameters and timing'
+            : 'Automatic mode - System manages attack parameters automatically'
+          }
+        </Typography>
+      </Box>
+
       {/* Quick Actions */}
       <Box>
         <Typography variant="h5" component="h2" gutterBottom>
@@ -285,7 +335,7 @@ const Dashboard: React.FC<DashboardProps> = ({
             variant="contained"
             color="primary"
             startIcon={<PlayIcon />}
-            onClick={() => window.location.href = '/attacks'}
+            onClick={handleLaunchAttack}
           >
             Launch Attack
           </Button>
@@ -299,7 +349,7 @@ const Dashboard: React.FC<DashboardProps> = ({
           </Button>
           <Button
             variant="outlined"
-            onClick={() => window.location.href = '/monitoring'}
+            onClick={handleViewMonitoring}
           >
             View Monitoring
           </Button>

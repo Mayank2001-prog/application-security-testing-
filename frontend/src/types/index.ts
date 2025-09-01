@@ -62,6 +62,7 @@ export interface ApiResponse<T = any> {
   data?: T;
   error?: string;
   message?: string;
+  attack_id?: string; // Add this for attack responses
 }
 
 // Monitoring Data

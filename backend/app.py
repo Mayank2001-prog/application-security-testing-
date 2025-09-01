@@ -226,7 +226,7 @@ def system_info():
 @app.route('/attacks/start', methods=['POST'])
 @limiter.limit("10 per minute")
 def start_attack():
-    """Start a new attack"""
+    """Start a new attack with immediate monitoring"""
     try:
         data = request.get_json()
         
@@ -244,7 +244,24 @@ def start_attack():
         )
         
         if result['success']:
-            return jsonify(result), 200
+            attack_id = result['attack_id']
+            
+            # Get immediate attack stats
+            attack_stats = attack_monitor.get_attack_stats(attack_id)
+            system_info = {
+                'cpu_percent': psutil.cpu_percent(),
+                'memory_percent': psutil.virtual_memory().percent,
+                'timestamp': datetime.now().isoformat()
+            }
+            
+            # Return comprehensive attack info
+            return jsonify({
+                'success': True,
+                'attack_id': attack_id,
+                'attack_stats': attack_stats,
+                'system_info': system_info,
+                'message': f"Attack {data['attack_type']} started successfully"
+            }), 200
         else:
             return jsonify(result), 400
             
@@ -389,23 +406,35 @@ def send_updates():
     """Send periodic updates to connected clients"""
     while True:
         try:
-            # Send attack status updates
+            # Send attack status updates every 1 second
             for attack_id, attack_data in active_attacks.items():
                 if attack_data['status'] == 'running':
+                    # Get real-time attack stats
+                    attack_stats = attack_monitor.get_attack_stats(attack_id)
+                    system_impact = {
+                        'cpu_percent': psutil.cpu_percent(),
+                        'memory_percent': psutil.virtual_memory().percent,
+                        'network_traffic': attack_monitor.get_network_traffic()
+                    }
+                    
                     socketio.emit('attack_update', {
                         'attack_id': attack_id,
-                        'data': attack_data
+                        'attack_data': attack_data,
+                        'attack_stats': attack_stats,
+                        'system_impact': system_impact,
+                        'timestamp': datetime.now().isoformat()
                     }, room=attack_id)
             
             # Send system info updates
             system_info = {
                 'cpu_percent': psutil.cpu_percent(),
                 'memory_percent': psutil.virtual_memory().percent,
+                'active_attacks_count': len([a for a in active_attacks.values() if a['status'] == 'running']),
                 'timestamp': datetime.now().isoformat()
             }
             socketio.emit('system_update', system_info)
             
-            time.sleep(2)  # Update every 2 seconds
+            time.sleep(1)  # Update every 1 second for real-time feel
             
         except Exception as e:
             logger.error(f"Error in update loop: {str(e)}")
