@@ -26,6 +26,17 @@ from attacks.udp_flood import UDPFloodAttack
 from attacks.icmp_flood import ICMPFloodAttack
 from attacks.slowloris import SlowlorisAttack
 from attacks.dns_amplification import DNSAmplificationAttack
+
+# Import password attack modules
+try:
+    from attacks.brute_force import BruteForceAttack
+    from attacks.auth_protection_test import AuthProtectionTest
+    from attacks.credential_stuffing import CredentialStuffingAttack
+    PASSWORD_ATTACKS_AVAILABLE = True
+except ImportError as e:
+    logger.warning(f"Password attack modules not available: {e}")
+    PASSWORD_ATTACKS_AVAILABLE = False
+
 from monitoring.attack_monitor import AttackMonitor
 from utils.config import Config
 from utils.logger import setup_logger
@@ -44,11 +55,11 @@ CORS(app, resources={r"/*": {"origins": "*"}})
 # Initialize SocketIO for real-time updates
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
 
-# Initialize rate limiter
+# Initialize rate limiter (temporarily disabled for development)
 limiter = Limiter(
     app=app,
     key_func=get_remote_address,
-    default_limits=["200 per day", "50 per hour"]
+    default_limits=["10000 per day", "1000 per hour"]
 )
 
 # Global variables
@@ -68,6 +79,15 @@ class AttackController:
             'slowloris': SlowlorisAttack(),
             'dns_amplification': DNSAmplificationAttack()
         }
+        
+        # Add password attacks if available
+        if PASSWORD_ATTACKS_AVAILABLE:
+            self.attack_modules.update({
+                'brute_force': BruteForceAttack(),
+                'auth_protection_test': AuthProtectionTest(),
+                'credential_stuffing': CredentialStuffingAttack()
+            })
+        
         self.attack_threads = {}
     
     def start_attack(self, attack_type, target, params):
@@ -302,19 +322,30 @@ def get_attack_types():
     try:
         attack_types = []
         for attack_type, module in attack_controller.attack_modules.items():
-            # Convert parameters from dict to array format
+            # Get parameters from module
             raw_params = module.get_parameters()
             parameters = []
-            for param_name, param_data in raw_params.items():
-                parameters.append({
-                    'name': param_name,
-                    'type': param_data['type'],
-                    'default': param_data['default'],
-                    'min': param_data.get('min'),
-                    'max': param_data.get('max'),
-                    'options': param_data.get('options'),
-                    'description': param_data['description']
-                })
+            
+            # Handle both dict and list formats
+            if isinstance(raw_params, dict):
+                # Dictionary format (old attacks)
+                for param_name, param_data in raw_params.items():
+                    parameters.append({
+                        'name': param_name,
+                        'type': param_data['type'],
+                        'default': param_data['default'],
+                        'min': param_data.get('min'),
+                        'max': param_data.get('max'),
+                        'options': param_data.get('options'),
+                        'description': param_data['description']
+                    })
+            elif isinstance(raw_params, list):
+                # List format (password attacks)
+                parameters = raw_params
+            else:
+                # Fallback for unexpected format
+                logger.warning(f"Unexpected parameter format for {attack_type}: {type(raw_params)}")
+                parameters = []
             
             attack_types.append({
                 'id': attack_type,

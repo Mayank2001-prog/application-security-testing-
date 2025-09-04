@@ -52,13 +52,27 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
       const types = await apiService.getAttackTypes();
       setAttackTypes(types);
     } catch (error) {
+      console.error('Failed to load attack types:', error);
       onShowNotification('Failed to load attack types', 'error');
     }
   }, [onShowNotification]);
 
   useEffect(() => {
-    loadAttackTypes();
-  }, [loadAttackTypes]);
+    // Load attack types only once on component mount
+    let mounted = true;
+    
+    const loadData = async () => {
+      if (mounted) {
+        await loadAttackTypes();
+      }
+    };
+    
+    loadData();
+    
+    return () => {
+      mounted = false;
+    };
+  }, []); // Empty dependency array to load only once
 
   useEffect(() => {
     // Listen for real-time attack updates
@@ -68,15 +82,19 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
       }
     });
 
-    // Check socket connection status
+    // Check socket connection status (less frequent checks)
     const checkConnection = () => {
       setSocketConnected(socketService.isConnected());
     };
     
     checkConnection();
-    const interval = setInterval(checkConnection, 1000);
+    const interval = setInterval(checkConnection, 5000); // Check every 5 seconds instead of 1
     
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      // Clean up socket listeners
+      socketService.off('attack_update');
+    };
   }, [currentAttackId]);
 
   const handleAttackTypeChange = (attackTypeId: string) => {
