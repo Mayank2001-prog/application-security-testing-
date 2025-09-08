@@ -22,17 +22,17 @@ class ApiService {
   // Health check
   async healthCheck(): Promise<ApiResponse> {
     try {
-      const response: AxiosResponse<ApiResponse> = await this.api.get('/health');
+      const response: AxiosResponse<ApiResponse> = await this.api.get('/');
       return response.data;
     } catch (error) {
-      return this.handleError(error);
+      throw this.handleError(error);
     }
   }
 
-  // System information
-  async getSystemInfo(): Promise<SystemInfo> {
+  // System info
+  async getSystemInfo(): Promise<ApiResponse<SystemInfo>> {
     try {
-      const response: AxiosResponse<SystemInfo> = await this.api.get('/system/info');
+      const response: AxiosResponse<ApiResponse<SystemInfo>> = await this.api.get('/api/system-info');
       return response.data;
     } catch (error) {
       throw this.handleError(error);
@@ -40,9 +40,9 @@ class ApiService {
   }
 
   // Attack types
-  async getAttackTypes(): Promise<AttackType[]> {
+  async getAttackTypes(): Promise<ApiResponse<AttackType[]>> {
     try {
-      const response: AxiosResponse<AttackType[]> = await this.api.get('/attack-types');
+      const response: AxiosResponse<ApiResponse<AttackType[]>> = await this.api.get('/api/attack-types');
       return response.data;
     } catch (error) {
       throw this.handleError(error);
@@ -52,7 +52,7 @@ class ApiService {
   // Start attack
   async startAttack(attackData: AttackFormData): Promise<ApiResponse> {
     try {
-      const response: AxiosResponse<ApiResponse> = await this.api.post('/attacks/start', attackData);
+      const response: AxiosResponse<ApiResponse> = await this.api.post('/api/attacks', attackData);
       return response.data;
     } catch (error) {
       return this.handleError(error);
@@ -62,7 +62,7 @@ class ApiService {
   // Stop attack
   async stopAttack(attackId: string): Promise<ApiResponse> {
     try {
-      const response: AxiosResponse<ApiResponse> = await this.api.post(`/attacks/stop/${attackId}`);
+      const response: AxiosResponse<ApiResponse> = await this.api.delete(`/api/attacks/${attackId}`);
       return response.data;
     } catch (error) {
       return this.handleError(error);
@@ -70,10 +70,19 @@ class ApiService {
   }
 
   // Get attack status
-  async getAttackStatus(attackId?: string): Promise<AttackStatus | Record<string, AttackStatus>> {
+  async getAttackStatus(attackId: string): Promise<ApiResponse<AttackStatus>> {
     try {
-      const url = attackId ? `/attacks/status?attack_id=${attackId}` : '/attacks/status';
-      const response: AxiosResponse<AttackStatus | Record<string, AttackStatus>> = await this.api.get(url);
+      const response: AxiosResponse<ApiResponse<AttackStatus>> = await this.api.get(`/api/attacks/${attackId}`);
+      return response.data;
+    } catch (error) {
+      throw this.handleError(error);
+    }
+  }
+
+  // List all attacks - This method was missing!
+  async listAttacks(): Promise<ApiResponse<AttackStatus[]>> {
+    try {
+      const response: AxiosResponse<ApiResponse<AttackStatus[]>> = await this.api.get('/api/attacks');
       return response.data;
     } catch (error) {
       throw this.handleError(error);
@@ -81,9 +90,9 @@ class ApiService {
   }
 
   // Get monitoring statistics
-  async getMonitoringStats(): Promise<MonitoringStats> {
+  async getMonitoringStats(): Promise<ApiResponse<MonitoringStats>> {
     try {
-      const response: AxiosResponse<MonitoringStats> = await this.api.get('/monitoring/stats');
+      const response: AxiosResponse<ApiResponse<MonitoringStats>> = await this.api.get('/api/monitoring/stats');
       return response.data;
     } catch (error) {
       throw this.handleError(error);
@@ -111,16 +120,6 @@ class ApiService {
         error: error.message || 'An unexpected error occurred',
       };
     }
-  }
-
-  // Update base URL
-  updateBaseUrl(newUrl: string) {
-    this.api.defaults.baseURL = newUrl;
-  }
-
-  // Get current base URL
-  getBaseUrl(): string {
-    return this.api.defaults.baseURL || '';
   }
 }
 

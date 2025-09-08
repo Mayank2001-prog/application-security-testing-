@@ -1,6 +1,5 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-// import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Box,
   Drawer,
@@ -12,6 +11,7 @@ import {
   Divider,
   Typography,
   Tooltip,
+  useTheme,
 } from '@mui/material';
 import {
   Dashboard as DashboardIcon,
@@ -19,7 +19,12 @@ import {
   Monitor as MonitorIcon,
   Settings as SettingsIcon,
   Warning as WarningIcon,
+  MenuBook as DocumentationIcon,
+  Psychology as AdvancedIcon,
+  Schedule as ScheduleIcon,
+  Description as DescriptionIcon,
 } from '@mui/icons-material';
+
 
 const drawerWidth = 240;
 
@@ -37,10 +42,34 @@ const menuItems = [
     description: 'Configure and launch attacks',
   },
   {
+    path: '/advanced-attacks',
+    label: 'Advanced Attacks',
+    icon: AdvancedIcon,
+    description: 'Sophisticated security testing',
+  },
+  {
     path: '/monitoring',
     label: 'Monitoring',
     icon: MonitorIcon,
     description: 'Real-time attack monitoring',
+  },
+  {
+    path: '/scheduler',
+    label: 'Attack Scheduler',
+    icon: ScheduleIcon,
+    description: 'Schedule and automate attacks',
+  },
+  {
+    path: '/compliance',
+    label: 'Compliance Reports',
+    icon: DescriptionIcon,
+    description: 'Compliance and audit reports',
+  },
+  {
+    path: '/documentation',
+    label: 'Documentation',
+    icon: DocumentationIcon,
+    description: 'Attack guides, tutorials, and comprehensive manuals',
   },
   {
     path: '/settings',
@@ -53,10 +82,17 @@ const menuItems = [
 const Navigation: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const theme = useTheme();
 
   const handleNavigation = (path: string) => {
     navigate(path);
   };
+
+  // Theme-aware colors
+  const isDarkMode = theme.palette.mode === 'dark';
+  const drawerBgColor = isDarkMode ? '#1a1a1a' : '#f5f5f5';
+  const borderColor = isDarkMode ? '#333' : '#e0e0e0';
+  const hoverBgColor = isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)';
 
   return (
     <Drawer
@@ -67,8 +103,11 @@ const Navigation: React.FC = () => {
         '& .MuiDrawer-paper': {
           width: drawerWidth,
           boxSizing: 'border-box',
-          backgroundColor: '#1a1a1a',
-          borderRight: '1px solid #333',
+          backgroundColor: drawerBgColor,
+          borderRight: `1px solid ${borderColor}`,
+          transition: theme.transitions.create(['background-color', 'border-color'], {
+            duration: theme.transitions.duration.short,
+          }),
         },
       }}
     >
@@ -84,7 +123,7 @@ const Navigation: React.FC = () => {
           </Typography>
         </Box>
         
-        <Divider sx={{ borderColor: '#333', mb: 2 }} />
+        <Divider sx={{ borderColor: borderColor, mb: 2 }} />
 
         {/* Navigation Menu */}
         <List>
@@ -106,15 +145,21 @@ const Navigation: React.FC = () => {
                     sx={{
                       mx: 1,
                       borderRadius: 2,
+                      transition: theme.transitions.create(['background-color', 'color'], {
+                        duration: theme.transitions.duration.short,
+                      }),
                       '&.Mui-selected': {
                         backgroundColor: 'primary.main',
                         color: 'white',
                         '&:hover': {
                           backgroundColor: 'primary.dark',
                         },
+                        '& .MuiListItemIcon-root': {
+                          color: 'white',
+                        },
                       },
                       '&:hover': {
-                        backgroundColor: isActive ? 'primary.dark' : 'rgba(255, 255, 255, 0.08)',
+                        backgroundColor: isActive ? 'primary.dark' : hoverBgColor,
                       },
                     }}
                   >
@@ -122,6 +167,9 @@ const Navigation: React.FC = () => {
                       sx={{
                         color: isActive ? 'white' : 'inherit',
                         minWidth: 40,
+                        transition: theme.transitions.create('color', {
+                          duration: theme.transitions.duration.short,
+                        }),
                       }}
                     >
                       <IconComponent />
@@ -130,6 +178,7 @@ const Navigation: React.FC = () => {
                       primary={item.label}
                       primaryTypographyProps={{
                         fontWeight: isActive ? 600 : 400,
+                        fontSize: '0.875rem',
                       }}
                     />
                   </ListItemButton>
@@ -139,7 +188,7 @@ const Navigation: React.FC = () => {
           })}
         </List>
 
-        <Divider sx={{ borderColor: '#333', my: 2 }} />
+        <Divider sx={{ borderColor: borderColor, my: 2 }} />
 
         {/* Footer Info */}
         <Box sx={{ p: 2, textAlign: 'center' }}>
@@ -147,7 +196,20 @@ const Navigation: React.FC = () => {
             DevSecOps Tool
           </Typography>
           <Typography variant="caption" color="text.secondary" display="block">
-            v1.0.0
+            v2.0.0 - Enhanced Security Testing
+          </Typography>
+          <Typography 
+            variant="caption" 
+            color="text.secondary" 
+            display="block"
+            sx={{ 
+              mt: 1, 
+              fontSize: '0.65rem',
+              opacity: 0.7,
+              fontStyle: 'italic'
+            }}
+          >
+            {isDarkMode ? '🌙 Dark Mode' : '☀️ Light Mode'}
           </Typography>
         </Box>
       </Box>

@@ -17,10 +17,17 @@ class BaseAttack(ABC):
         self.stats = {
             'packets_sent': 0,
             'bytes_sent': 0,
+            'requests_sent': 0,
+            'successful_requests': 0,
+            'failed_requests': 0,
+            'response_times': [],
+            'status_codes': {},
             'start_time': None,
             'end_time': None,
             'success_rate': 0.0,
-            'errors': []
+            'errors': [],
+            'target_responses': [],
+            'attack_progress': 0
         }
         self.target = None
         self.params = None
@@ -96,6 +103,23 @@ class BaseAttack(ABC):
             current_stats['duration'] = current_stats['end_time'] - current_stats['start_time']
         elif current_stats['start_time']:
             current_stats['duration'] = time.time() - current_stats['start_time']
+        else:
+            current_stats['duration'] = 0
+        
+        # Calculate rates
+        if current_stats['duration'] > 0:
+            current_stats['packets_per_second'] = current_stats['packets_sent'] / current_stats['duration']
+            current_stats['bytes_per_second'] = current_stats['bytes_sent'] / current_stats['duration']
+            current_stats['requests_per_second'] = current_stats.get('requests_sent', 0) / current_stats['duration']
+        else:
+            current_stats['packets_per_second'] = 0
+            current_stats['bytes_per_second'] = 0
+            current_stats['requests_per_second'] = 0
+        
+        # Add success rate
+        total_requests = current_stats.get('requests_sent', 0)
+        successful_requests = current_stats.get('successful_requests', 0)
+        current_stats['success_rate'] = (successful_requests / total_requests * 100) if total_requests > 0 else 0
         
         return current_stats
     

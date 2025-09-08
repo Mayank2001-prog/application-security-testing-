@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-DoS/DDoS Testing Application - Main Flask Server
-Author: DevSecOps Engineer
-Purpose: Security Testing and Penetration Testing
+Security Testing Application - Main Flask Server
+Author: DevSecOps Engineer  
+Purpose: Comprehensive Security Testing and Penetration Testing
 """
 
 import os
@@ -19,7 +19,7 @@ from flask_limiter.util import get_remote_address
 import psutil
 import netifaces
 
-# Import attack modules
+# Import DoS/DDoS attack modules
 from attacks.http_flood import HTTPFloodAttack
 from attacks.tcp_syn_flood import TCPSynFloodAttack
 from attacks.udp_flood import UDPFloodAttack
@@ -27,15 +27,24 @@ from attacks.icmp_flood import ICMPFloodAttack
 from attacks.slowloris import SlowlorisAttack
 from attacks.dns_amplification import DNSAmplificationAttack
 
-# Import password attack modules
+# Import authentication attack modules
 try:
     from attacks.brute_force import BruteForceAttack
     from attacks.auth_protection_test import AuthProtectionTest
     from attacks.credential_stuffing import CredentialStuffingAttack
     PASSWORD_ATTACKS_AVAILABLE = True
 except ImportError as e:
-    logger.warning(f"Password attack modules not available: {e}")
+    print(f"Password attack modules not available: {e}")
     PASSWORD_ATTACKS_AVAILABLE = False
+
+# Import web application attack modules
+try:
+    from attacks.xss_attack import XSSAttack
+    from attacks.sqli_attack import SQLInjectionAttack
+    WEB_ATTACKS_AVAILABLE = True
+except ImportError as e:
+    print(f"Web application attack modules not available: {e}")
+    WEB_ATTACKS_AVAILABLE = False
 
 from monitoring.attack_monitor import AttackMonitor
 from utils.config import Config
@@ -72,6 +81,7 @@ class AttackController:
     
     def __init__(self):
         self.attack_modules = {
+            # DoS/DDoS attacks
             'http_flood': HTTPFloodAttack(),
             'tcp_syn_flood': TCPSynFloodAttack(),
             'udp_flood': UDPFloodAttack(),
@@ -80,7 +90,7 @@ class AttackController:
             'dns_amplification': DNSAmplificationAttack()
         }
         
-        # Add password attacks if available
+        # Add authentication attacks if available
         if PASSWORD_ATTACKS_AVAILABLE:
             self.attack_modules.update({
                 'brute_force': BruteForceAttack(),
@@ -88,7 +98,33 @@ class AttackController:
                 'credential_stuffing': CredentialStuffingAttack()
             })
         
+        # Add web application attacks if available
+        if WEB_ATTACKS_AVAILABLE:
+            self.attack_modules.update({
+                'xss_attack': XSSAttack(),
+                'sqli_attack': SQLInjectionAttack()
+            })
+        
         self.attack_threads = {}
+    
+    def get_attack_types(self):
+        """Get all available attack types with their parameters"""
+        attack_types = []
+        
+        for attack_id, attack_module in self.attack_modules.items():
+            try:
+                attack_type = {
+                    'id': attack_id,
+                    'name': attack_module.get_name(),
+                    'description': attack_module.get_description(),
+                    'parameters': attack_module.get_parameters(),
+                    'category': getattr(attack_module, 'category', 'DoS/DDoS')
+                }
+                attack_types.append(attack_type)
+            except Exception as e:
+                logger.error(f"Error getting attack type {attack_id}: {e}")
+        
+        return attack_types
     
     def start_attack(self, attack_type, target, params):
         """Start a new attack"""
@@ -97,394 +133,444 @@ class AttackController:
                 raise ValueError(f"Unknown attack type: {attack_type}")
             
             # Validate target
-            if not self._validate_target(target):
-                raise ValueError("Invalid target configuration")
+            if not target.get('host'):
+                raise ValueError("Target host is required")
             
-            # Create attack ID
+            # Generate unique attack ID
             attack_id = f"{attack_type}_{int(time.time())}"
+            
+            # Create attack instance
+            attack_instance = self.attack_modules[attack_type].__class__()
             
             # Start attack in separate thread
             attack_thread = threading.Thread(
                 target=self._run_attack,
-                args=(attack_id, attack_type, target, params),
+                args=(attack_id, attack_instance, target, params),
                 daemon=True
             )
             
-            self.attack_threads[attack_id] = attack_thread
+            # Store attack info
             active_attacks[attack_id] = {
+                'id': attack_id,
                 'type': attack_type,
                 'target': target,
                 'params': params,
                 'start_time': datetime.now().isoformat(),
-                'status': 'running',
-                'stats': {}
+                'status': 'starting',
+                'stats': attack_instance.get_stats(),
+                'instance': attack_instance
             }
             
+            self.attack_threads[attack_id] = attack_thread
             attack_thread.start()
             
-            # Start monitoring
-            attack_monitor.start_monitoring(attack_id)
-            
-            logger.info(f"Started {attack_type} attack against {target['host']}:{target['port']}")
-            return {'success': True, 'attack_id': attack_id}
+            logger.info(f"Started attack {attack_id} of type {attack_type}")
+            return attack_id
             
         except Exception as e:
-            logger.error(f"Failed to start attack: {str(e)}")
-            return {'success': False, 'error': str(e)}
+            logger.error(f"Failed to start attack: {e}")
+            raise
+    
+    def _run_attack(self, attack_id, attack_instance, target, params):
+        """Run attack in background thread"""
+        try:
+            # Update status
+            active_attacks[attack_id]['status'] = 'running'
+            # Create serializable data for socket emission
+            if attack_id in active_attacks:
+                attack_data = {
+                    'id': attack_id,
+                    'type': active_attacks[attack_id]['type'],
+                    'status': active_attacks[attack_id]['status'],
+                    'target': active_attacks[attack_id]['target'],
+                    'params': active_attacks[attack_id]['params'],
+                    'start_time': active_attacks[attack_id]['start_time'],
+                    'stats': active_attacks[attack_id].get('stats', {})
+                }
+                socketio.emit('attack_update', attack_data)
+            
+            # Start the attack
+            attack_instance.start(target, params, attack_id)
+            
+            # Monitor attack progress
+            while attack_instance.is_attack_running():
+                time.sleep(1)
+                
+                # Update stats
+                stats = attack_instance.get_stats()
+                active_attacks[attack_id]['stats'] = stats
+                
+                # Get results if available (for web application attacks)
+                if hasattr(attack_instance, 'get_results'):
+                    try:
+                        results = attack_instance.get_results()
+                        active_attacks[attack_id]['results'] = results
+                    except:
+                        pass
+                
+                # Create serializable data for socket emission
+                if attack_id in active_attacks:
+                    attack_data = {
+                        'id': attack_id,
+                        'type': active_attacks[attack_id]['type'],
+                        'status': active_attacks[attack_id]['status'],
+                        'target': active_attacks[attack_id]['target'],
+                        'params': active_attacks[attack_id]['params'],
+                        'start_time': active_attacks[attack_id]['start_time'],
+                        'stats': active_attacks[attack_id].get('stats', {}),
+                        'results': active_attacks[attack_id].get('results', [])
+                    }
+                    socketio.emit('attack_update', attack_data)
+            
+            # Attack completed
+            active_attacks[attack_id]['status'] = 'completed'
+            active_attacks[attack_id]['end_time'] = datetime.now().isoformat()
+            
+            # Get final results
+            if hasattr(attack_instance, 'get_results'):
+                try:
+                    results = attack_instance.get_results()
+                    active_attacks[attack_id]['results'] = results
+                except Exception as e:
+                    logger.error(f"Error getting results for {attack_id}: {e}")
+            
+            # Final update with completion status
+            if attack_id in active_attacks:
+                final_attack_data = {
+                    'id': attack_id,
+                    'type': active_attacks[attack_id]['type'],
+                    'status': active_attacks[attack_id]['status'],
+                    'target': active_attacks[attack_id]['target'],
+                    'params': active_attacks[attack_id]['params'],
+                    'start_time': active_attacks[attack_id]['start_time'],
+                    'end_time': active_attacks[attack_id].get('end_time'),
+                    'stats': active_attacks[attack_id].get('stats', {}),
+                    'results': active_attacks[attack_id].get('results', [])
+                }
+                socketio.emit('attack_update', final_attack_data)
+            logger.info(f"Attack {attack_id} completed")
+            
+        except Exception as e:
+            logger.error(f"Attack {attack_id} failed: {e}")
+            active_attacks[attack_id]['status'] = 'failed'
+            active_attacks[attack_id]['error'] = str(e)
+            active_attacks[attack_id]['end_time'] = datetime.now().isoformat()
+            # Error update with serializable data
+            if attack_id in active_attacks:
+                error_attack_data = {
+                    'id': attack_id,
+                    'type': active_attacks[attack_id]['type'],
+                    'status': active_attacks[attack_id]['status'],
+                    'target': active_attacks[attack_id]['target'],
+                    'params': active_attacks[attack_id]['params'],
+                    'start_time': active_attacks[attack_id]['start_time'],
+                    'end_time': active_attacks[attack_id].get('end_time'),
+                    'error': active_attacks[attack_id].get('error', ''),
+                    'stats': active_attacks[attack_id].get('stats', {})
+                }
+                socketio.emit('attack_update', error_attack_data)
     
     def stop_attack(self, attack_id):
         """Stop a running attack"""
         try:
-            if attack_id in active_attacks:
-                active_attacks[attack_id]['status'] = 'stopping'
+            if attack_id not in active_attacks:
+                raise ValueError(f"Attack {attack_id} not found")
+            
+            attack_info = active_attacks[attack_id]
+            if attack_info['status'] == 'running':
+                attack_info['status'] = 'stopping'
+                attack_info['instance'].stop()
                 
-                # Stop monitoring
-                attack_monitor.stop_monitoring(attack_id)
-                
-                # Clean up thread
+                # Wait for thread to finish
                 if attack_id in self.attack_threads:
-                    del self.attack_threads[attack_id]
+                    self.attack_threads[attack_id].join(timeout=10)
                 
-                # Update status
-                active_attacks[attack_id]['status'] = 'stopped'
-                active_attacks[attack_id]['end_time'] = datetime.now().isoformat()
+                attack_info['status'] = 'stopped'
+                attack_info['end_time'] = datetime.now().isoformat()
                 
-                logger.info(f"Stopped attack: {attack_id}")
-                return {'success': True, 'message': 'Attack stopped successfully'}
-            else:
-                return {'success': False, 'error': 'Attack not found'}
+                # Create serializable data for socket emission (exclude 'instance')
+                serializable_data = {
+                    'id': attack_info['id'],
+                    'type': attack_info['type'],
+                    'status': attack_info['status'],
+                    'target': attack_info['target'],
+                    'params': attack_info['params'],
+                    'start_time': attack_info['start_time'],
+                    'end_time': attack_info.get('end_time'),
+                    'stats': attack_info.get('stats', {}),
+                    'results': attack_info.get('results', [])
+                }
                 
-        except Exception as e:
-            logger.error(f"Failed to stop attack: {str(e)}")
-            return {'success': False, 'error': str(e)}
-    
-    def get_attack_status(self, attack_id=None):
-        """Get status of attacks"""
-        if attack_id:
-            return active_attacks.get(attack_id, {})
-        return active_attacks
-    
-    def _run_attack(self, attack_id, attack_type, target, params):
-        """Run the actual attack"""
-        try:
-            attack_module = self.attack_modules[attack_type]
+                socketio.emit('attack_update', serializable_data)
+                logger.info(f"Stopped attack {attack_id}")
             
-            # Start the attack
-            attack_module.start(target, params, attack_id)
-            
-            # Update status
-            active_attacks[attack_id]['status'] = 'completed'
-            active_attacks[attack_id]['end_time'] = datetime.now().isoformat()
+            return True
             
         except Exception as e:
-            logger.error(f"Attack {attack_id} failed: {str(e)}")
-            active_attacks[attack_id]['status'] = 'failed'
-            active_attacks[attack_id]['error'] = str(e)
-            active_attacks[attack_id]['end_time'] = datetime.now().isoformat()
+            logger.error(f"Failed to stop attack {attack_id}: {e}")
+            raise
     
-    def _validate_target(self, target):
-        """Validate target configuration"""
-        required_fields = ['host', 'port']
-        return all(field in target for field in required_fields)
+    def get_attack_status(self, attack_id):
+        """Get status of a specific attack"""
+        if attack_id not in active_attacks:
+            raise ValueError(f"Attack {attack_id} not found")
+        
+        return active_attacks[attack_id]
+    
+    def list_attacks(self):
+        """List all attacks"""
+        return list(active_attacks.values())
 
 # Initialize attack controller
 attack_controller = AttackController()
 
-# Routes
+# API Routes
 @app.route('/')
 def index():
-    """Main application page"""
+    """Main page"""
     return jsonify({
-        'message': 'DoS/DDoS Testing API Server',
-        'status': 'running',
-        'endpoints': [
-            '/health',
-            '/system',
-            '/attacks',
-            '/attack-types',
-            '/monitoring/stats'
-        ]
+        'message': 'Security Testing Application API',
+        'version': '2.0.0',
+        'available_attacks': len(attack_controller.attack_modules),
+        'documentation': '/docs',
+        'status': 'operational'
     })
 
-@app.route('/health')
-def health_check():
-    """Health check endpoint"""
-    return jsonify({
-        'status': 'healthy',
-        'timestamp': datetime.now().isoformat(),
-        'version': '1.0.0'
-    })
-
-@app.route('/system/info')
-def system_info():
-    """Get system information"""
-    try:
-        # CPU and memory info
-        cpu_percent = psutil.cpu_percent(interval=1)
-        memory = psutil.virtual_memory()
-        
-        # Network interfaces
-        network_info = {}
-        for interface in netifaces.interfaces():
-            try:
-                addrs = netifaces.ifaddresses(interface)
-                if netifaces.AF_INET in addrs:
-                    network_info[interface] = addrs[netifaces.AF_INET][0]['addr']
-            except:
-                continue
-        
-        return jsonify({
-            'cpu_percent': cpu_percent,
-            'memory_percent': memory.percent,
-            'memory_available': memory.available,
-            'network_interfaces': network_info,
-            'timestamp': datetime.now().isoformat()
-        })
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-@app.route('/attacks/start', methods=['POST'])
-@limiter.limit("10 per minute")
-def start_attack():
-    """Start a new attack with immediate monitoring"""
-    try:
-        data = request.get_json()
-        
-        if not data:
-            return jsonify({'error': 'No data provided'}), 400
-        
-        required_fields = ['attack_type', 'target', 'params']
-        if not all(field in data for field in required_fields):
-            return jsonify({'error': 'Missing required fields'}), 400
-        
-        result = attack_controller.start_attack(
-            data['attack_type'],
-            data['target'],
-            data['params']
-        )
-        
-        if result['success']:
-            attack_id = result['attack_id']
-            
-            # Get immediate attack stats
-            attack_stats = attack_monitor.get_attack_stats(attack_id)
-            system_info = {
-                'cpu_percent': psutil.cpu_percent(),
-                'memory_percent': psutil.virtual_memory().percent,
-                'timestamp': datetime.now().isoformat()
-            }
-            
-            # Return comprehensive attack info
-            return jsonify({
-                'success': True,
-                'attack_id': attack_id,
-                'attack_stats': attack_stats,
-                'system_info': system_info,
-                'message': f"Attack {data['attack_type']} started successfully"
-            }), 200
-        else:
-            return jsonify(result), 400
-            
-    except Exception as e:
-        logger.error(f"Error starting attack: {str(e)}")
-        return jsonify({'error': str(e)}), 500
-
-@app.route('/attacks/stop/<attack_id>', methods=['POST'])
-@limiter.limit("20 per minute")
-def stop_attack(attack_id):
-    """Stop a running attack"""
-    try:
-        result = attack_controller.stop_attack(attack_id)
-        
-        if result['success']:
-            return jsonify(result), 200
-        else:
-            return jsonify(result), 400
-            
-    except Exception as e:
-        logger.error(f"Error stopping attack: {str(e)}")
-        return jsonify({'error': str(e)}), 500
-
-@app.route('/attacks/status')
-def get_attack_status():
-    """Get status of all attacks"""
-    try:
-        attack_id = request.args.get('attack_id')
-        status = attack_controller.get_attack_status(attack_id)
-        return jsonify(status), 200
-    except Exception as e:
-        logger.error(f"Error getting attack status: {str(e)}")
-        return jsonify({'error': str(e)}), 500
-
-@app.route('/attack-types')
+@app.route('/api/attack-types', methods=['GET'])
 def get_attack_types():
     """Get available attack types"""
     try:
-        attack_types = []
-        for attack_type, module in attack_controller.attack_modules.items():
-            # Get parameters from module
-            raw_params = module.get_parameters()
-            parameters = []
-            
-            # Handle both dict and list formats
-            if isinstance(raw_params, dict):
-                # Dictionary format (old attacks)
-                for param_name, param_data in raw_params.items():
-                    parameters.append({
-                        'name': param_name,
-                        'type': param_data['type'],
-                        'default': param_data['default'],
-                        'min': param_data.get('min'),
-                        'max': param_data.get('max'),
-                        'options': param_data.get('options'),
-                        'description': param_data['description']
-                    })
-            elif isinstance(raw_params, list):
-                # List format (password attacks)
-                parameters = raw_params
-            else:
-                # Fallback for unexpected format
-                logger.warning(f"Unexpected parameter format for {attack_type}: {type(raw_params)}")
-                parameters = []
-            
-            attack_types.append({
-                'id': attack_type,
-                'name': module.get_name(),
-                'description': module.get_description(),
-                'parameters': parameters
-            })
-        return jsonify(attack_types), 200
+        attack_types = attack_controller.get_attack_types()
+        return jsonify({
+            'success': True,
+            'data': attack_types
+        })
     except Exception as e:
-        logger.error(f"Error getting attack types: {str(e)}")
-        return jsonify({'error': str(e)}), 500
+        logger.error(f"Error getting attack types: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
 
-@app.route('/monitoring')
-def monitoring_page():
-    """Monitoring page endpoint"""
+@app.route('/api/attacks', methods=['POST'])
+def start_attack():
+    """Start a new attack"""
     try:
-        # Get comprehensive monitoring data
-        monitoring_data = {
-            'system_info': {
-                'cpu_percent': psutil.cpu_percent(),
-                'memory_percent': psutil.virtual_memory().percent,
-                'memory_available': psutil.virtual_memory().available,
-                'network_interfaces': len(netifaces.interfaces()),
-                'timestamp': datetime.now().isoformat()
-            },
-            'active_attacks': active_attacks,
-            'attack_statistics': attack_monitor.get_statistics(),
-            'network_traffic': attack_monitor.get_network_traffic(),
-            'performance_metrics': attack_monitor.get_performance_metrics()
-        }
-        return jsonify(monitoring_data), 200
+        data = request.get_json()
+        
+        # Validate request
+        if not data:
+            return jsonify({
+                'success': False,
+                'error': 'No data provided'
+            }), 400
+        
+        attack_type = data.get('attack_type')
+        target = data.get('target', {})
+        params = data.get('params', {})
+        
+        if not attack_type:
+            return jsonify({
+                'success': False,
+                'error': 'Attack type is required'
+            }), 400
+        
+        # Start attack
+        attack_id = attack_controller.start_attack(attack_type, target, params)
+        
+        return jsonify({
+            'success': True,
+            'attack_id': attack_id,
+            'message': f'Attack {attack_id} started successfully'
+        })
+        
     except Exception as e:
-        logger.error(f"Error getting monitoring data: {str(e)}")
-        return jsonify({'error': str(e)}), 500
+        logger.error(f"Error starting attack: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
 
-@app.route('/monitoring/stats')
+@app.route('/api/attacks/<attack_id>', methods=['DELETE'])
+def stop_attack(attack_id):
+    """Stop an attack"""
+    try:
+        attack_controller.stop_attack(attack_id)
+        return jsonify({
+            'success': True,
+            'message': f'Attack {attack_id} stopped successfully'
+        })
+    except Exception as e:
+        logger.error(f"Error stopping attack: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/attacks/<attack_id>', methods=['GET'])
+def get_attack_status(attack_id):
+    """Get attack status"""
+    try:
+        status = attack_controller.get_attack_status(attack_id)
+        return jsonify({
+            'success': True,
+            'data': status
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 404
+
+@app.route('/api/attacks', methods=['GET'])
+def list_attacks():
+    """List all attacks"""
+    try:
+        attacks = attack_controller.list_attacks()
+        return jsonify({
+            'success': True,
+            'data': attacks
+        })
+    except Exception as e:
+        logger.error(f"Error listing attacks: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/system/info', methods=['GET'])
+def get_system_info():
+    """Get system information"""
+    try:
+        # Get CPU and memory info
+        cpu_percent = psutil.cpu_percent(interval=1)
+        memory = psutil.virtual_memory()
+        
+        # Get network interfaces
+        interfaces = {}
+        for interface in netifaces.interfaces():
+            addrs = netifaces.ifaddresses(interface)
+            if netifaces.AF_INET in addrs:
+                interfaces[interface] = addrs[netifaces.AF_INET][0]['addr']
+        
+        system_info = {
+            'cpu_percent': cpu_percent,
+            'memory_percent': memory.percent,
+            'memory_available': memory.available,
+            'network_interfaces': interfaces,
+            'timestamp': datetime.now().isoformat()
+        }
+        
+        return jsonify({
+            'success': True,
+            'data': system_info
+        })
+        
+    except Exception as e:
+        logger.error(f"Error getting system info: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/monitoring/stats', methods=['GET'])
 def get_monitoring_stats():
     """Get monitoring statistics"""
     try:
-        stats = attack_monitor.get_statistics()
-        return jsonify(stats), 200
+        stats = attack_monitor.get_stats()
+        return jsonify({
+            'success': True,
+            'data': stats
+        })
     except Exception as e:
-        logger.error(f"Error getting monitoring stats: {str(e)}")
-        return jsonify({'error': str(e)}), 500
+        logger.error(f"Error getting monitoring stats: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
 
-@app.route('/monitoring/network-traffic')
-def get_network_traffic():
-    """Get network traffic statistics"""
-    try:
-        traffic = attack_monitor.get_network_traffic()
-        return jsonify(traffic), 200
-    except Exception as e:
-        logger.error(f"Error getting network traffic: {str(e)}")
-        return jsonify({'error': str(e)}), 500
-
-@app.route('/monitoring/performance')
-def get_performance_metrics():
-    """Get performance metrics"""
-    try:
-        metrics = attack_monitor.get_performance_metrics()
-        return jsonify(metrics), 200
-    except Exception as e:
-        logger.error(f"Error getting performance metrics: {str(e)}")
-        return jsonify({'error': str(e)}), 500
-
-# WebSocket events
+# SocketIO Events
 @socketio.on('connect')
 def handle_connect():
     """Handle client connection"""
     logger.info(f"Client connected: {request.sid}")
-    emit('connected', {'data': 'Connected to DoS/DDoS Testing Server'})
+    emit('connected', {'data': 'Connected successfully'})
 
 @socketio.on('disconnect')
 def handle_disconnect():
     """Handle client disconnection"""
     logger.info(f"Client disconnected: {request.sid}")
 
-@socketio.on('subscribe_to_attack')
-def handle_subscribe_to_attack(data):
+@socketio.on('subscribe_attacks')
+def handle_subscribe_attacks():
     """Subscribe to attack updates"""
-    attack_id = data.get('attack_id')
-    if attack_id:
-        logger.info(f"Client {request.sid} subscribed to attack {attack_id}")
-        # Join room for specific attack
-        socketio.join_room(attack_id, sid=request.sid)
+    logger.info(f"Client {request.sid} subscribed to attack updates")
+    # Send current attacks
+    emit('attack_list', list(active_attacks.values()))
 
-# Background task for sending updates
-def send_updates():
-    """Send periodic updates to connected clients"""
-    while True:
-        try:
-            # Send attack status updates every 1 second
-            for attack_id, attack_data in active_attacks.items():
-                if attack_data['status'] == 'running':
-                    # Get real-time attack stats
-                    attack_stats = attack_monitor.get_attack_stats(attack_id)
-                    system_impact = {
-                        'cpu_percent': psutil.cpu_percent(),
-                        'memory_percent': psutil.virtual_memory().percent,
-                        'network_traffic': attack_monitor.get_network_traffic()
-                    }
-                    
-                    socketio.emit('attack_update', {
-                        'attack_id': attack_id,
-                        'attack_data': attack_data,
-                        'attack_stats': attack_stats,
-                        'system_impact': system_impact,
-                        'timestamp': datetime.now().isoformat()
-                    }, room=attack_id)
-            
-            # Send system info updates
-            system_info = {
-                'cpu_percent': psutil.cpu_percent(),
-                'memory_percent': psutil.virtual_memory().percent,
-                'active_attacks_count': len([a for a in active_attacks.values() if a['status'] == 'running']),
-                'timestamp': datetime.now().isoformat()
-            }
-            socketio.emit('system_update', system_info)
-            
-            time.sleep(1)  # Update every 1 second for real-time feel
-            
-        except Exception as e:
-            logger.error(f"Error in update loop: {str(e)}")
-            time.sleep(5)
+# Error handlers
+@app.errorhandler(404)
+def not_found(error):
+    return jsonify({
+        'success': False,
+        'error': 'Endpoint not found'
+    }), 404
+
+@app.errorhandler(500)
+def internal_error(error):
+    return jsonify({
+        'success': False,
+        'error': 'Internal server error'
+    }), 500
+
+# Development routes
+@app.route('/docs')
+def api_docs():
+    """API documentation"""
+    docs = {
+        'title': 'Security Testing Application API',
+        'version': '2.0.0',
+        'description': 'Comprehensive security testing suite for DoS/DDoS, Web Application, and Authentication testing',
+        'endpoints': {
+            'GET /': 'API information',
+            'GET /api/attack-types': 'Get available attack types',
+            'POST /api/attacks': 'Start a new attack',
+            'GET /api/attacks': 'List all attacks',
+            'GET /api/attacks/<id>': 'Get attack status',
+            'DELETE /api/attacks/<id>': 'Stop an attack',
+            'GET /api/system/info': 'Get system information',
+            'GET /api/monitoring/stats': 'Get monitoring statistics'
+        },
+        'attack_categories': {
+            'DoS/DDoS': ['http_flood', 'tcp_syn_flood', 'udp_flood', 'icmp_flood', 'slowloris', 'dns_amplification'],
+            'Authentication': ['brute_force', 'credential_stuffing', 'auth_protection_test'],
+            'Web Application': ['xss_attack', 'sqli_attack']
+        },
+        'websocket_events': {
+            'connect': 'Client connection',
+            'disconnect': 'Client disconnection',
+            'subscribe_attacks': 'Subscribe to attack updates',
+            'attack_update': 'Real-time attack updates'
+        }
+    }
+    
+    return jsonify(docs)
 
 if __name__ == '__main__':
-    # Start background update thread
-    update_thread = threading.Thread(target=send_updates, daemon=True)
-    update_thread.start()
+    # Ensure proper port binding
+    port = int(os.environ.get('PORT', 5000))
+    host = os.environ.get('HOST', '0.0.0.0')
     
-    # Start the server
-    logger.info("Starting DoS/DDoS Testing Server...")
-    logger.info("Server will be available at http://localhost:5000")
-    logger.info("⚠️  WARNING: This tool is for AUTHORIZED testing only!")
+    logger.info(f"Starting Security Testing Application on {host}:{port}")
+    logger.info(f"Available attack modules: {len(attack_controller.attack_modules)}")
+    logger.info(f"Password attacks available: {PASSWORD_ATTACKS_AVAILABLE}")
+    logger.info(f"Web application attacks available: {WEB_ATTACKS_AVAILABLE}")
     
+    # Start the application
     socketio.run(
         app,
-        host='0.0.0.0',
-        port=5000,
+        host=host,
+        port=port,
         debug=app.config['DEBUG'],
-        use_reloader=False
+        allow_unsafe_werkzeug=True  # For development only
     )
