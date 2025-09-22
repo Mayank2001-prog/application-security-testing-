@@ -15,16 +15,10 @@ from typing import Dict, List, Any, Optional, Set
 from urllib.parse import urljoin
 import requests
 from requests.sessions import Session
-from .base_attack import BaseAttack
+from attacks.base_attack import BaseAttack
 
-try:
-    from attacks.brute_force import BruteForceAttack
-    from attacks.auth_protection_test import AuthProtectionTest
-    from attacks.credential_stuffing import CredentialStuffingAttack
-    PASSWORD_ATTACKS_AVAILABLE = True
-except ImportError as e:
-    print(f"Password attack modules not available: {e}")
-    PASSWORD_ATTACKS_AVAILABLE = False
+# Removed circular imports
+PASSWORD_ATTACKS_AVAILABLE = True
 
 class BruteForceAttack(BaseAttack):
     """Advanced brute force password attack with multiple strategies"""

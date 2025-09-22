@@ -38,8 +38,13 @@ import {
   BugReport as BugIcon,
   Lock as AuthIcon,
   Monitor as MonitorIcon,
+  Download as DownloadIcon,
+  PictureAsPdf as PdfIcon,
+  Assessment as AssessmentIcon,
 } from '@mui/icons-material';
 import AttackMonitor from './AttackMonitor';
+import AttackReportGenerator from './AttackReportGenerator';
+import AttackAnalysis from './AttackAnalysis';
 import { AttackType, AttackFormData, AttackTarget, AttackResults } from '../types';
 import { apiService } from '../services/apiService';
 import { socketService } from '../services/socketService';
@@ -62,6 +67,8 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState(0);
   const [activeAttacks, setActiveAttacks] = useState<any[]>([]);
+  const [manualMode, setManualMode] = useState(false);
+  const [attackStatus, setAttackStatus] = useState<any>(null);
   
   // Socket event handlers
   useEffect(() => {
@@ -73,13 +80,36 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
         const index = updated.findIndex(attack => attack && attack.id === data.id);
         
         if (index >= 0) {
-          updated[index] = { ...data };
+          // Better handling for high concurrency - merge stats properly
+          if (data.stats) {
+            updated[index] = { 
+              ...updated[index], 
+              ...data,
+              stats: { ...updated[index].stats, ...data.stats }
+            };
+          } else {
+            updated[index] = { ...data };
+          }
         } else {
           updated.push(data);
         }
         
         return updated.filter(attack => attack && attack.id);
       });
+      
+      // Update single attack status for better monitoring
+      if (data.id === attackStatus?.id) {
+        setAttackStatus((prev: any) => {
+          if (prev) {
+            return { 
+              ...prev, 
+              ...data,
+              stats: data.stats ? { ...prev.stats, ...data.stats } : prev.stats
+            };
+          }
+          return data;
+        });
+      }
     };
 
     socketService.on('attack_update', handleAttackUpdate);
@@ -87,11 +117,13 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
     return () => {
       socketService.off('attack_update', handleAttackUpdate);
     };
-  }, []);
-  const [manualMode, setManualMode] = useState(false);
-  const [attackStatus, setAttackStatus] = useState<any>(null);
+  }, [attackStatus?.id]);
   const [socketConnected, setSocketConnected] = useState(false);
   const [attackResults, setAttackResults] = useState<AttackResults | null>(null);
+  const [showReportGenerator, setShowReportGenerator] = useState(false);
+  const [selectedReportAttack, setSelectedReportAttack] = useState<string | null>(null);
+  const [showAttackAnalysis, setShowAttackAnalysis] = useState(false);
+  const [selectedAnalysisAttack, setSelectedAnalysisAttack] = useState<any>(null);
 
   const loadAttackTypes = useCallback(async () => {
     try {
@@ -235,6 +267,16 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
     }
   };
 
+  const handleGenerateReport = (attackId: string) => {
+    setSelectedReportAttack(attackId);
+    setShowReportGenerator(true);
+  };
+
+  const handleAnalyzeAttack = (attackData: any) => {
+    setSelectedAnalysisAttack(attackData);
+    setShowAttackAnalysis(true);
+  };
+
   const renderParameterInput = (param: any) => {
     switch (param.type) {
       case 'int':
@@ -293,11 +335,15 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
               label={param.description}
               onChange={(e) => handleParamChange(param.name, e.target.value)}
             >
-              {param.options?.map((option: string) => (
-                <MenuItem key={option} value={option}>
-                  {option}
-                </MenuItem>
-              ))}
+              {param.options?.map((option: string | {value: string, label: string}) => {
+                const optionValue = typeof option === 'string' ? option : option.value;
+                const optionLabel = typeof option === 'string' ? option : option.label;
+                return (
+                  <MenuItem key={optionValue} value={optionValue}>
+                    {optionLabel}
+                  </MenuItem>
+                );
+              })}
             </Select>
           </FormControl>
         );
@@ -866,10 +912,10 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
                         <Grid item xs={6}>
                           <Box sx={{ textAlign: 'center', p: 1, border: '1px solid #e0e0e0', borderRadius: 1 }}>
                             <Typography variant="h6" color="primary">
-                              {(attackStatus.stats.requests_sent || attackStatus.stats.packets_sent || 0).toLocaleString()}
+                              {(attackStatus.stats?.requests_sent || attackStatus.stats?.packets_sent || 0).toLocaleString()}
                             </Typography>
                             <Typography variant="caption">
-                              {attackStatus.stats.requests_sent !== undefined ? 'Requests' : 'Packets'} Sent
+                              {attackStatus.stats?.requests_sent !== undefined ? 'Requests' : 'Packets'} Sent
                             </Typography>
                           </Box>
                         </Grid>
@@ -942,6 +988,37 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
                     {attackStatus.status === 'running' && (
                       <LinearProgress sx={{ mt: 2 }} />
                     )}
+                    
+                    {/* Report Generation Button */}
+                    {attackStatus && (attackStatus.status === 'completed' || attackStatus.status === 'stopped') && (
+                      <Box sx={{ mt: 2, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                        <Button
+                          variant="outlined"
+                          startIcon={<DownloadIcon />}
+                          onClick={() => handleGenerateReport(attackStatus.id)}
+                          size="small"
+                        >
+                          Generate Report
+                        </Button>
+                        <Button
+                          variant="outlined"
+                          startIcon={<PdfIcon />}
+                          onClick={() => handleGenerateReport(attackStatus.id)}
+                          size="small"
+                        >
+                          Download PDF
+                        </Button>
+                        <Button
+                          variant="contained"
+                          startIcon={<AssessmentIcon />}
+                          onClick={() => handleAnalyzeAttack(attackStatus)}
+                          size="small"
+                          color="primary"
+                        >
+                          Analyze Attack
+                        </Button>
+                      </Box>
+                    )}
                   </Box>
                 ) : (
                   <Alert severity="info">
@@ -986,6 +1063,29 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
             </Alert>
           )}
         </Box>
+      )}
+
+      {/* Report Generator */}
+      {showReportGenerator && selectedReportAttack && (
+        <AttackReportGenerator 
+          attackId={selectedReportAttack}
+          onClose={() => {
+            setShowReportGenerator(false);
+            setSelectedReportAttack(null);
+          }}
+        />
+      )}
+
+      {/* Attack Analysis */}
+      {showAttackAnalysis && selectedAnalysisAttack && (
+        <AttackAnalysis 
+          attackId={selectedAnalysisAttack.id}
+          attackData={selectedAnalysisAttack}
+          onClose={() => {
+            setShowAttackAnalysis(false);
+            setSelectedAnalysisAttack(null);
+          }}
+        />
       )}
     </Box>
   );

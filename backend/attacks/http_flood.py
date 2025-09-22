@@ -117,6 +117,10 @@ class HTTPFloodAttack(BaseAttack):
             payload_size = self.params.get('payload_size', 1024)
             duration = self.params.get('duration', 0)
             
+            # Set attack as running
+            self.is_running = True
+            self.stats['start_time'] = time.time()
+            
             # Create async event loop
             loop = asyncio.new_event_loop()
             asyncio.set_event_loop(loop)
@@ -136,6 +140,10 @@ class HTTPFloodAttack(BaseAttack):
             
         except Exception as e:
             self._add_error(f"HTTP flood execution error: {str(e)}")
+        finally:
+            # Mark as completed
+            self.is_running = False
+            self.stats['end_time'] = time.time()
     
     async def _run_http_flood(self, request_count: int, concurrent_requests: int, 
                              request_delay: float, method: str, payload_size: int):

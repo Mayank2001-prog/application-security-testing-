@@ -24,12 +24,20 @@ import {
 import Dashboard from './components/Dashboard';
 import AttackPanel from './components/AttackPanel';
 import Monitoring from './components/Monitoring';
+import AttackMonitoringDashboard from './components/AttackMonitoringDashboard';
 import Settings from './components/Settings';
 import Navigation from './components/Navigation';
 import Documentation from './components/Documentation';
 import AdvancedAttacks from './components/AdvancedAttacks';
 import AttackScheduler from './components/AttackScheduler';
 import ComplianceReports from './components/ComplianceReports';
+import MobileSecurityTesting from './components/MobileSecurityTesting';
+import APISecurityTesting from './components/APISecurityTesting';
+import PasswordAnalyzer from './components/PasswordAnalyzer';
+import WAFBypassTesting from './components/WAFBypassTesting';
+import VulnerabilityScanner from './components/VulnerabilityScanner';
+import AISecurityAssistant from './components/AISecurityAssistant';
+import AIChatAssistant from './components/AIChatAssistant';
 
 // Services
 import { socketService } from './services/socketService';
@@ -263,17 +271,61 @@ function App() {
                     systemInfo={systemInfo}
                   />
                 } />
+                <Route path="/attack-monitoring" element={
+                  <AttackMonitoringDashboard 
+                    onShowNotification={showNotification}
+                  />
+                } />
                 <Route path="/scheduler" element={
                   <AttackScheduler />
                 } />
                 <Route path="/compliance" element={
                   <ComplianceReports />
                 } />
+                <Route path="/mobile-security" element={
+                  <MobileSecurityTesting 
+                    onShowNotification={showNotification}
+                  />
+                } />
+                <Route path="/api-security" element={
+                  <APISecurityTesting 
+                    onShowNotification={showNotification}
+                  />
+                } />
+                <Route path="/password-analyzer" element={
+                  <PasswordAnalyzer 
+                    onShowNotification={showNotification}
+                  />
+                } />
+                <Route path="/waf-bypass" element={
+                  <WAFBypassTesting 
+                    onShowNotification={showNotification}
+                  />
+                } />
+                <Route path="/vulnerability-scanner" element={
+                  <VulnerabilityScanner 
+                    onShowNotification={showNotification}
+                  />
+                } />
                 <Route path="/documentation" element={
                   <Documentation />
                 } />
+                <Route path="/ai-assistant" element={
+                  <AISecurityAssistant />
+                } />
+                <Route path="/ai-chat" element={
+                  <AIChatAssistant />
+                } />
                 <Route path="/settings" element={
                   <Settings 
+                    onShowNotification={showNotification}
+                  />
+                } />
+                {/* Fallback route for any unknown paths */}
+                <Route path="*" element={
+                  <Dashboard 
+                    systemInfo={systemInfo}
+                    activeAttacks={activeAttacks}
                     onShowNotification={showNotification}
                   />
                 } />

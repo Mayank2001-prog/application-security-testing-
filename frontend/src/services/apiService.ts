@@ -99,6 +99,36 @@ class ApiService {
     }
   }
 
+  async getActiveAttacks(): Promise<ApiResponse<any[]>> {
+    try {
+      const response = await this.api.get('/attacks/active');
+      return response.data;
+    } catch (error) {
+      console.error('Error getting active attacks:', error);
+      throw error;
+    }
+  }
+
+  async getAllLogs(): Promise<ApiResponse<any[]>> {
+    try {
+      const response = await this.api.get('/logs');
+      return response.data;
+    } catch (error) {
+      console.error('Error getting all logs:', error);
+      throw error;
+    }
+  }
+
+  async getAttackLogs(): Promise<ApiResponse<any[]>> {
+    try {
+      const response = await this.api.get('/logs');
+      return response.data;
+    } catch (error) {
+      console.error('Error getting attack logs:', error);
+      throw error;
+    }
+  }
+
   // Error handling
   private handleError(error: any): ApiResponse {
     if (error.response) {

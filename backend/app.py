@@ -11,7 +11,7 @@ import logging
 import threading
 import time
 from datetime import datetime
-from flask import Flask, request, jsonify, render_template
+from flask import Flask, request, jsonify, render_template, make_response
 from flask_cors import CORS
 from flask_socketio import SocketIO, emit
 from flask_limiter import Limiter
@@ -46,9 +46,26 @@ except ImportError as e:
     print(f"Web application attack modules not available: {e}")
     WEB_ATTACKS_AVAILABLE = False
 
+# Import advanced security testing modules
+try:
+    from attacks.mobile_security import MobileSecurityTest
+    from attacks.api_security_advanced import APISecurityAdvanced
+    from attacks.password_analyzer import PasswordAnalyzer
+    from attacks.waf_bypass import WAFBypassTest
+    from attacks.vulnerability_scanner import VulnerabilityScanner
+    from ai.ai_api import ai_bp
+    from ai.ai_chat_api import ai_chat_bp
+    ADVANCED_ATTACKS_AVAILABLE = True
+except ImportError as e:
+    print(f"Advanced attack modules not available: {e}")
+    ADVANCED_ATTACKS_AVAILABLE = False
+
 from monitoring.attack_monitor import AttackMonitor
 from utils.config import Config
 from utils.logger import setup_logger
+from database.models import DatabaseManager
+from auth.jwt_auth import JWTAuth
+from utils.attack_logger import attack_logger
 
 # Setup logging
 logger = setup_logger()
@@ -75,6 +92,8 @@ limiter = Limiter(
 active_attacks = {}
 attack_monitor = AttackMonitor()
 config = Config()
+db_manager = DatabaseManager()
+jwt_auth = JWTAuth()
 
 class AttackController:
     """Central controller for managing all attack operations"""
@@ -103,6 +122,16 @@ class AttackController:
             self.attack_modules.update({
                 'xss_attack': XSSAttack(),
                 'sqli_attack': SQLInjectionAttack()
+            })
+        
+        # Add advanced security testing modules if available
+        if ADVANCED_ATTACKS_AVAILABLE:
+            self.attack_modules.update({
+                'mobile_security': MobileSecurityTest(),
+                'api_security_advanced': APISecurityAdvanced(),
+                'password_analyzer': PasswordAnalyzer(),
+                'waf_bypass': WAFBypassTest(),
+                'vulnerability_scanner': VulnerabilityScanner()
             })
         
         self.attack_threads = {}
@@ -189,12 +218,27 @@ class AttackController:
                 }
                 socketio.emit('attack_update', attack_data)
             
+            # Log attack start
+            attack_logger.log_attack_start(attack_id, active_attacks[attack_id]['type'], target, params)
+            
             # Start the attack
             attack_instance.start(target, params, attack_id)
             
-            # Monitor attack progress
-            while attack_instance.is_attack_running():
-                time.sleep(1)
+            # Monitor attack progress with improved frequency for high concurrency
+            update_counter = 0
+            # Ensure params is a dict
+            if isinstance(params, str):
+                import json
+                try:
+                    params = json.loads(params)
+                except:
+                    params = {}
+            max_duration = params.get('duration', 60)  # Default 60 seconds max
+            start_time = time.time()
+            
+            while attack_instance.is_attack_running() and (time.time() - start_time) < max_duration:
+                time.sleep(0.5)  # Check every 0.5 seconds for more frequent updates
+                update_counter += 1
                 
                 # Update stats
                 stats = attack_instance.get_stats()
@@ -208,8 +252,19 @@ class AttackController:
                     except:
                         pass
                 
-                # Create serializable data for socket emission
-                if attack_id in active_attacks:
+                # Send updates more frequently for high concurrency attacks
+                should_update = (
+                    update_counter % 2 == 0 or  # Every 1 second (0.5 * 2)
+                    stats.get('requests_sent', 0) % 25 == 0 or  # Every 25 requests
+                    stats.get('packets_sent', 0) % 25 == 0 or  # Every 25 packets
+                    update_counter % 10 == 0  # Every 5 seconds
+                )
+                
+                # Log progress for monitoring
+                if should_update:
+                    attack_logger.log_attack_progress(attack_id, stats, f"Progress update #{update_counter}")
+                
+                if should_update and attack_id in active_attacks:
                     attack_data = {
                         'id': attack_id,
                         'type': active_attacks[attack_id]['type'],
@@ -221,18 +276,50 @@ class AttackController:
                         'results': active_attacks[attack_id].get('results', [])
                     }
                     socketio.emit('attack_update', attack_data)
+                    logger.info(f"Sent attack update for {attack_id}: {stats.get('requests_sent', 0)} requests sent")
             
             # Attack completed
             active_attacks[attack_id]['status'] = 'completed'
             active_attacks[attack_id]['end_time'] = datetime.now().isoformat()
             
             # Get final results
+            final_results = {}
             if hasattr(attack_instance, 'get_results'):
                 try:
-                    results = attack_instance.get_results()
-                    active_attacks[attack_id]['results'] = results
+                    final_results = attack_instance.get_results()
+                    active_attacks[attack_id]['results'] = final_results
                 except Exception as e:
                     logger.error(f"Error getting results for {attack_id}: {e}")
+                    attack_logger.log_attack_error(attack_id, f"Error getting results: {e}")
+            
+            # Log attack completion
+            final_stats = attack_instance.get_stats()
+            attack_logger.log_attack_result(attack_id, {
+                'status': 'completed',
+                'final_stats': final_stats,
+                'results': final_results,
+                'duration': final_stats.get('duration', 0)
+            })
+            
+            # Save attack to database
+            try:
+                attack_data = {
+                    'attack_id': attack_id,
+                    'attack_type': active_attacks[attack_id]['type'],
+                    'target_host': active_attacks[attack_id]['target'].get('host', ''),
+                    'target_port': active_attacks[attack_id]['target'].get('port'),
+                    'parameters': active_attacks[attack_id]['params'],
+                    'status': active_attacks[attack_id]['status'],
+                    'start_time': active_attacks[attack_id]['start_time'],
+                    'end_time': active_attacks[attack_id]['end_time'],
+                    'duration': time.time() - self.start_time if hasattr(self, 'start_time') else 0,
+                    'results': active_attacks[attack_id].get('results', {}),
+                    'vulnerabilities_found': active_attacks[attack_id].get('results', {}).get('vulnerabilities', []),
+                    'success': True
+                }
+                db_manager.save_attack(attack_data)
+            except Exception as e:
+                logger.error(f"Error saving attack to database: {e}")
             
             # Final update with completion status
             if attack_id in active_attacks:
@@ -255,6 +342,13 @@ class AttackController:
             active_attacks[attack_id]['status'] = 'failed'
             active_attacks[attack_id]['error'] = str(e)
             active_attacks[attack_id]['end_time'] = datetime.now().isoformat()
+            
+            # Log attack error
+            attack_logger.log_attack_error(attack_id, str(e), {
+                'attack_type': active_attacks[attack_id].get('type', 'unknown'),
+                'target': active_attacks[attack_id].get('target', {}),
+                'params': active_attacks[attack_id].get('params', {})
+            })
             # Error update with serializable data
             if attack_id in active_attacks:
                 error_attack_data = {
@@ -368,6 +462,10 @@ def start_attack():
         attack_type = data.get('attack_type')
         target = data.get('target', {})
         params = data.get('params', {})
+        
+        # Handle case where target is a string
+        if isinstance(target, str):
+            target = {'host': target, 'port': 80}
         
         if not attack_type:
             return jsonify({
@@ -489,6 +587,336 @@ def get_monitoring_stats():
             'error': str(e)
         }), 500
 
+@app.route('/api/attacks/history', methods=['GET'])
+def get_attack_history():
+    """Get attack history from database"""
+    try:
+        limit = request.args.get('limit', 100, type=int)
+        offset = request.args.get('offset', 0, type=int)
+        
+        history = db_manager.get_attack_history(limit, offset)
+        
+        return jsonify({
+            'success': True,
+            'data': history
+        })
+    except Exception as e:
+        logger.error(f"Error getting attack history: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/attacks/<attack_id>/details', methods=['GET'])
+def get_attack_details(attack_id):
+    """Get detailed attack information"""
+    try:
+        attack = db_manager.get_attack_by_id(attack_id)
+        
+        if not attack:
+            return jsonify({
+                'success': False,
+                'error': 'Attack not found'
+            }), 404
+        
+        return jsonify({
+            'success': True,
+            'data': attack
+        })
+    except Exception as e:
+        logger.error(f"Error getting attack details: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/vulnerabilities', methods=['GET'])
+def get_vulnerability_reports():
+    """Get vulnerability reports"""
+    try:
+        attack_id = request.args.get('attack_id')
+        reports = db_manager.get_vulnerability_reports(attack_id)
+        
+        return jsonify({
+            'success': True,
+            'data': reports
+        })
+    except Exception as e:
+        logger.error(f"Error getting vulnerability reports: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/attack-report/<attack_id>', methods=['GET'])
+def generate_attack_report(attack_id):
+    """Generate comprehensive attack report"""
+    try:
+        # Get attack details from database
+        attack_data = db_manager.get_attack_by_id(attack_id)
+        if not attack_data:
+            return jsonify({
+                'success': False,
+                'error': 'Attack not found'
+            }), 404
+        
+        # Get attack results if available
+        results = {}
+        if attack_id in active_attacks:
+            attack_instance = active_attacks[attack_id].get('instance')
+            if attack_instance and hasattr(attack_instance, 'get_results'):
+                try:
+                    results = attack_instance.get_results()
+                except:
+                    results = {}
+        
+        # Generate report data
+        report_data = {
+            'attack_info': {
+                'id': attack_id,
+                'type': attack_data.get('attack_type', 'Unknown'),
+                'target': attack_data.get('target', {}),
+                'params': attack_data.get('params', {}),
+                'start_time': attack_data.get('start_time'),
+                'end_time': attack_data.get('end_time'),
+                'status': attack_data.get('status', 'Unknown')
+            },
+            'results': results,
+            'generated_at': time.time(),
+            'generated_by': 'Security Testing Framework'
+        }
+        
+        return jsonify({
+            'success': True,
+            'data': report_data
+        })
+        
+    except Exception as e:
+        logger.error(f"Error generating attack report: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/attack-report/<attack_id>/download', methods=['GET'])
+def download_attack_report(attack_id):
+    """Download attack report as JSON/PDF"""
+    try:
+        format_type = request.args.get('format', 'json')
+        
+        # Get attack details
+        attack_data = db_manager.get_attack_by_id(attack_id)
+        if not attack_data:
+            return jsonify({
+                'success': False,
+                'error': 'Attack not found'
+            }), 404
+        
+        # Get attack results
+        results = {}
+        if attack_id in active_attacks:
+            attack_instance = active_attacks[attack_id].get('instance')
+            if attack_instance and hasattr(attack_instance, 'get_results'):
+                try:
+                    results = attack_instance.get_results()
+                except:
+                    results = {}
+        
+        # Generate report data
+        report_data = {
+            'attack_info': {
+                'id': attack_id,
+                'type': attack_data.get('attack_type', 'Unknown'),
+                'target': attack_data.get('target', {}),
+                'params': attack_data.get('params', {}),
+                'start_time': attack_data.get('start_time'),
+                'end_time': attack_data.get('end_time'),
+                'status': attack_data.get('status', 'Unknown')
+            },
+            'results': results,
+            'generated_at': time.time(),
+            'generated_by': 'Security Testing Framework'
+        }
+        
+        if format_type == 'json':
+            # Return JSON report
+            response = make_response(json.dumps(report_data, indent=2, default=str))
+            response.headers['Content-Type'] = 'application/json'
+            response.headers['Content-Disposition'] = f'attachment; filename=attack_report_{attack_id}_{int(time.time())}.json'
+            return response
+        
+        elif format_type == 'pdf':
+            # For PDF generation, we'll return JSON for now
+            # In production, you'd use libraries like reportlab or weasyprint
+            response = make_response(json.dumps(report_data, indent=2, default=str))
+            response.headers['Content-Type'] = 'application/json'
+            response.headers['Content-Disposition'] = f'attachment; filename=attack_report_{attack_id}_{int(time.time())}.json'
+            return response
+        
+        else:
+            return jsonify({
+                'success': False,
+                'error': 'Unsupported format'
+            }), 400
+            
+    except Exception as e:
+        logger.error(f"Error downloading attack report: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/statistics', methods=['GET'])
+def get_attack_statistics():
+    """Get attack statistics"""
+    try:
+        stats = db_manager.get_attack_statistics()
+        
+        return jsonify({
+            'success': True,
+            'data': stats
+        })
+    except Exception as e:
+        logger.error(f"Error getting attack statistics: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/attacks/<attack_id>/logs', methods=['GET'])
+def get_attack_logs(attack_id):
+    """Get logs for a specific attack"""
+    try:
+        logs = attack_logger.get_attack_logs(attack_id)
+        return jsonify({
+            'success': True,
+            'data': logs
+        })
+    except Exception as e:
+        logger.error(f"Error getting attack logs: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/logs', methods=['GET'])
+def get_all_logs():
+    """Get all attack logs"""
+    try:
+        logs = attack_logger.get_all_attack_logs()
+        return jsonify({
+            'success': True,
+            'data': logs
+        })
+    except Exception as e:
+        logger.error(f"Error getting all logs: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/attacks/active', methods=['GET'])
+def get_active_attacks():
+    """Get all active attacks with detailed information"""
+    try:
+        attacks = []
+        for attack_id, attack_data in active_attacks.items():
+            attack_info = {
+                'id': attack_id,
+                'type': attack_data.get('type', 'unknown'),
+                'target': attack_data.get('target', {}),
+                'status': attack_data.get('status', 'unknown'),
+                'start_time': attack_data.get('start_time', ''),
+                'end_time': attack_data.get('end_time', ''),
+                'stats': attack_data.get('stats', {}),
+                'results': attack_data.get('results', {}),
+                'params': attack_data.get('params', {})
+            }
+            attacks.append(attack_info)
+        
+        return jsonify({
+            'success': True,
+            'data': attacks
+        })
+    except Exception as e:
+        logger.error(f"Error getting active attacks: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/auth/login', methods=['POST'])
+def login():
+    """User login endpoint"""
+    try:
+        data = request.get_json()
+        
+        if not data or 'username' not in data or 'password' not in data:
+            return jsonify({
+                'success': False,
+                'error': 'Username and password required'
+            }), 400
+        
+        # For demo purposes, using hardcoded credentials
+        # In production, this should query the database
+        if data['username'] == 'admin' and data['password'] == 'admin123':
+            user_data = {
+                'user_id': 1,
+                'username': 'admin',
+                'role': 'admin'
+            }
+            
+            tokens = jwt_auth.generate_user_tokens(user_data)
+            
+            return jsonify({
+                'success': True,
+                'data': tokens
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'error': 'Invalid credentials'
+            }), 401
+            
+    except Exception as e:
+        logger.error(f"Login error: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/auth/refresh', methods=['POST'])
+def refresh_token():
+    """Refresh access token"""
+    try:
+        data = request.get_json()
+        
+        if not data or 'refresh_token' not in data:
+            return jsonify({
+                'success': False,
+                'error': 'Refresh token required'
+            }), 400
+        
+        tokens = jwt_auth.refresh_access_token(data['refresh_token'])
+        
+        if tokens:
+            return jsonify({
+                'success': True,
+                'data': tokens
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'error': 'Invalid refresh token'
+            }), 401
+            
+    except Exception as e:
+        logger.error(f"Token refresh error: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
 # SocketIO Events
 @socketio.on('connect')
 def handle_connect():
@@ -523,6 +951,12 @@ def internal_error(error):
         'error': 'Internal server error'
     }), 500
 
+# Add alias for system-info endpoint
+@app.route('/api/system-info')
+def get_system_info_alias():
+    """Alias for /api/system/info endpoint"""
+    return get_system_info()
+
 # Development routes
 @app.route('/docs')
 def api_docs():
@@ -555,6 +989,14 @@ def api_docs():
     }
     
     return jsonify(docs)
+
+# Register AI blueprints
+try:
+    app.register_blueprint(ai_bp)
+    app.register_blueprint(ai_chat_bp)
+    print("AI Security Assistant modules loaded successfully")
+except Exception as e:
+    print(f"AI Security Assistant modules not available: {e}")
 
 if __name__ == '__main__':
     # Ensure proper port binding

@@ -23,6 +23,13 @@ import {
   Psychology as AdvancedIcon,
   Schedule as ScheduleIcon,
   Description as DescriptionIcon,
+  PhoneAndroid as MobileIcon,
+  Api as ApiIcon,
+  Lock as LockIcon,
+  Shield as ShieldIcon,
+  BugReport as BugIcon,
+  Psychology as PsychologyIcon,
+  Chat as ChatIcon,
 } from '@mui/icons-material';
 
 
@@ -54,6 +61,12 @@ const menuItems = [
     description: 'Real-time attack monitoring',
   },
   {
+    path: '/attack-monitoring',
+    label: 'Attack Dashboard',
+    icon: MonitorIcon,
+    description: 'Detailed attack analysis and monitoring',
+  },
+  {
     path: '/scheduler',
     label: 'Attack Scheduler',
     icon: ScheduleIcon,
@@ -66,10 +79,52 @@ const menuItems = [
     description: 'Compliance and audit reports',
   },
   {
+    path: '/mobile-security',
+    label: 'Mobile Security',
+    icon: MobileIcon,
+    description: 'Android and iOS security testing',
+  },
+  {
+    path: '/api-security',
+    label: 'API Security',
+    icon: ApiIcon,
+    description: 'REST, GraphQL, and OAuth security testing',
+  },
+  {
+    path: '/password-analyzer',
+    label: 'Password Analyzer',
+    icon: LockIcon,
+    description: 'Password strength testing and security analysis',
+  },
+  {
+    path: '/waf-bypass',
+    label: 'WAF Bypass',
+    icon: ShieldIcon,
+    description: 'Web Application Firewall bypass testing',
+  },
+  {
+    path: '/vulnerability-scanner',
+    label: 'Vulnerability Scanner',
+    icon: BugIcon,
+    description: 'Automated vulnerability discovery and CVE integration',
+  },
+  {
     path: '/documentation',
     label: 'Documentation',
     icon: DocumentationIcon,
     description: 'Attack guides, tutorials, and comprehensive manuals',
+  },
+  {
+    path: '/ai-assistant',
+    label: 'AI Assistant',
+    icon: PsychologyIcon,
+    description: 'AI-powered security testing and analysis',
+  },
+  {
+    path: '/ai-chat',
+    label: 'AI Chat',
+    icon: ChatIcon,
+    description: 'ChatGPT-like interface with self-learning',
   },
   {
     path: '/settings',
