@@ -38,6 +38,8 @@ import WAFBypassTesting from './components/WAFBypassTesting';
 import VulnerabilityScanner from './components/VulnerabilityScanner';
 import AISecurityAssistant from './components/AISecurityAssistant';
 import AIChatAssistant from './components/AIChatAssistant';
+import EnhancedAIAnalyzer from './components/EnhancedAIAnalyzer';
+import DashboardTest from './components/DashboardTest';
 
 // Services
 import { socketService } from './services/socketService';
@@ -315,6 +317,12 @@ function App() {
                 } />
                 <Route path="/ai-chat" element={
                   <AIChatAssistant />
+                } />
+                <Route path="/enhanced-ai-analyzer" element={
+                  <EnhancedAIAnalyzer />
+                } />
+                <Route path="/dashboard-test" element={
+                  <DashboardTest />
                 } />
                 <Route path="/settings" element={
                   <Settings 

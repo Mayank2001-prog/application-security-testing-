@@ -101,7 +101,7 @@ class ApiService {
 
   async getActiveAttacks(): Promise<ApiResponse<any[]>> {
     try {
-      const response = await this.api.get('/attacks/active');
+      const response = await this.api.get('/api/attacks/active');
       return response.data;
     } catch (error) {
       console.error('Error getting active attacks:', error);

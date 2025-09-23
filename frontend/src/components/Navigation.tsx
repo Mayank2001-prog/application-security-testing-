@@ -127,6 +127,12 @@ const menuItems = [
     description: 'ChatGPT-like interface with self-learning',
   },
   {
+    path: '/enhanced-ai-analyzer',
+    label: 'Enhanced AI Analyzer',
+    icon: PsychologyIcon,
+    description: 'Advanced AI website analysis with attack suggestions',
+  },
+  {
     path: '/settings',
     label: 'Settings',
     icon: SettingsIcon,

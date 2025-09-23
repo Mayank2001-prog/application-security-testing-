@@ -55,6 +55,8 @@ try:
     from attacks.vulnerability_scanner import VulnerabilityScanner
     from ai.ai_api import ai_bp
     from ai.ai_chat_api import ai_chat_bp
+    from ai.enhanced_ai_api import ai_bp as enhanced_ai_bp
+    from ai.enhanced_attack_api import enhanced_attack_bp
     ADVANCED_ATTACKS_AVAILABLE = True
 except ImportError as e:
     print(f"Advanced attack modules not available: {e}")
@@ -994,6 +996,8 @@ def api_docs():
 try:
     app.register_blueprint(ai_bp)
     app.register_blueprint(ai_chat_bp)
+    app.register_blueprint(enhanced_ai_bp)
+    app.register_blueprint(enhanced_attack_bp)
     print("AI Security Assistant modules loaded successfully")
 except Exception as e:
     print(f"AI Security Assistant modules not available: {e}")
