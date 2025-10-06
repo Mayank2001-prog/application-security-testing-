@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -12,6 +12,11 @@ import {
   Typography,
   Tooltip,
   useTheme,
+  Collapse,
+  Badge,
+  Chip,
+  IconButton,
+  Button,
 } from '@mui/material';
 import {
   Dashboard as DashboardIcon,
@@ -30,113 +35,175 @@ import {
   BugReport as BugIcon,
   Psychology as PsychologyIcon,
   Chat as ChatIcon,
+  ExpandLess as ExpandLessIcon,
+  ExpandMore as ExpandMoreIcon,
+  AutoAwesome as AutoAwesomeIcon,
+  Speed as SpeedIcon,
+  Assessment as AssessmentIcon,
+  PlayArrow as PlayIcon,
 } from '@mui/icons-material';
 
+const drawerWidth = 280;
 
-const drawerWidth = 240;
-
-const menuItems = [
+// Organized menu structure with categories
+const menuCategories = [
   {
-    path: '/',
-    label: 'Dashboard',
-    icon: DashboardIcon,
-    description: 'Overview and system status',
+    title: 'Core',
+    items: [
+      {
+        path: '/',
+        label: 'Dashboard',
+        icon: DashboardIcon,
+        description: 'System overview and monitoring',
+        badge: null,
+      },
+      {
+        path: '/enhanced-ai-analyzer',
+        label: 'AI Security Analyzer',
+        icon: AutoAwesomeIcon,
+        description: 'AI-powered vulnerability analysis',
+        badge: 'NEW',
+        badgeColor: 'success' as const,
+      },
+    ],
   },
   {
-    path: '/attacks',
-    label: 'Attack Panel',
-    icon: SecurityIcon,
-    description: 'Configure and launch attacks',
+    title: 'Security Testing',
+    items: [
+      {
+        path: '/attacks',
+        label: 'Attack Panel',
+        icon: SecurityIcon,
+        description: 'Configure and launch attacks',
+        badge: null,
+      },
+      {
+        path: '/advanced-attacks',
+        label: 'Advanced Attacks',
+        icon: AdvancedIcon,
+        description: 'Sophisticated security testing',
+        badge: null,
+      },
+      {
+        path: '/vulnerability-scanner',
+        label: 'Vulnerability Scanner',
+        icon: BugIcon,
+        description: 'Automated vulnerability discovery',
+        badge: null,
+      },
+    ],
   },
   {
-    path: '/advanced-attacks',
-    label: 'Advanced Attacks',
-    icon: AdvancedIcon,
-    description: 'Sophisticated security testing',
+    title: 'Specialized Testing',
+    items: [
+      {
+        path: '/api-security',
+        label: 'API Security',
+        icon: ApiIcon,
+        description: 'REST, GraphQL, and OAuth testing',
+        badge: null,
+      },
+      {
+        path: '/mobile-security',
+        label: 'Mobile Security',
+        icon: MobileIcon,
+        description: 'Android and iOS testing',
+        badge: null,
+      },
+      {
+        path: '/waf-bypass',
+        label: 'WAF Bypass',
+        icon: ShieldIcon,
+        description: 'Web Application Firewall testing',
+        badge: null,
+      },
+      {
+        path: '/password-analyzer',
+        label: 'Password Analyzer',
+        icon: LockIcon,
+        description: 'Password strength analysis',
+        badge: null,
+      },
+    ],
   },
   {
-    path: '/monitoring',
-    label: 'Monitoring',
-    icon: MonitorIcon,
-    description: 'Real-time attack monitoring',
+    title: 'AI & Analysis',
+    items: [
+      {
+        path: '/ai-assistant',
+        label: 'AI Assistant',
+        icon: PsychologyIcon,
+        description: 'AI-powered security guidance',
+        badge: null,
+      },
+      {
+        path: '/ai-chat',
+        label: 'AI Chat',
+        icon: ChatIcon,
+        description: 'Interactive AI security chat',
+        badge: null,
+      },
+      {
+        path: '/ai-learning-chat',
+        label: 'AI Learning Chat',
+        icon: AutoAwesomeIcon,
+        description: 'Advanced AI with codebase knowledge',
+        badge: 'NEW',
+        badgeColor: 'success' as const,
+      },
+    ],
   },
   {
-    path: '/attack-monitoring',
-    label: 'Attack Dashboard',
-    icon: MonitorIcon,
-    description: 'Detailed attack analysis and monitoring',
+    title: 'Monitoring & Reports',
+    items: [
+      {
+        path: '/monitoring',
+        label: 'Live Monitoring',
+        icon: MonitorIcon,
+        description: 'Real-time attack monitoring',
+        badge: null,
+      },
+      {
+        path: '/attack-monitoring',
+        label: 'Attack Dashboard',
+        icon: AssessmentIcon,
+        description: 'Detailed attack analysis',
+        badge: null,
+      },
+      {
+        path: '/scheduler',
+        label: 'Attack Scheduler',
+        icon: ScheduleIcon,
+        description: 'Schedule automated attacks',
+        badge: null,
+      },
+      {
+        path: '/compliance',
+        label: 'Compliance Reports',
+        icon: DescriptionIcon,
+        description: 'Audit and compliance reports',
+        badge: null,
+      },
+    ],
   },
   {
-    path: '/scheduler',
-    label: 'Attack Scheduler',
-    icon: ScheduleIcon,
-    description: 'Schedule and automate attacks',
-  },
-  {
-    path: '/compliance',
-    label: 'Compliance Reports',
-    icon: DescriptionIcon,
-    description: 'Compliance and audit reports',
-  },
-  {
-    path: '/mobile-security',
-    label: 'Mobile Security',
-    icon: MobileIcon,
-    description: 'Android and iOS security testing',
-  },
-  {
-    path: '/api-security',
-    label: 'API Security',
-    icon: ApiIcon,
-    description: 'REST, GraphQL, and OAuth security testing',
-  },
-  {
-    path: '/password-analyzer',
-    label: 'Password Analyzer',
-    icon: LockIcon,
-    description: 'Password strength testing and security analysis',
-  },
-  {
-    path: '/waf-bypass',
-    label: 'WAF Bypass',
-    icon: ShieldIcon,
-    description: 'Web Application Firewall bypass testing',
-  },
-  {
-    path: '/vulnerability-scanner',
-    label: 'Vulnerability Scanner',
-    icon: BugIcon,
-    description: 'Automated vulnerability discovery and CVE integration',
-  },
-  {
-    path: '/documentation',
-    label: 'Documentation',
-    icon: DocumentationIcon,
-    description: 'Attack guides, tutorials, and comprehensive manuals',
-  },
-  {
-    path: '/ai-assistant',
-    label: 'AI Assistant',
-    icon: PsychologyIcon,
-    description: 'AI-powered security testing and analysis',
-  },
-  {
-    path: '/ai-chat',
-    label: 'AI Chat',
-    icon: ChatIcon,
-    description: 'ChatGPT-like interface with self-learning',
-  },
-  {
-    path: '/enhanced-ai-analyzer',
-    label: 'Enhanced AI Analyzer',
-    icon: PsychologyIcon,
-    description: 'Advanced AI website analysis with attack suggestions',
-  },
-  {
-    path: '/settings',
-    label: 'Settings',
-    icon: SettingsIcon,
-    description: 'Application configuration',
+    title: 'Resources',
+    items: [
+      {
+        path: '/documentation',
+        label: 'Documentation',
+        icon: DocumentationIcon,
+        description: 'Guides and tutorials',
+        badge: null,
+      },
+      {
+        path: '/settings',
+        label: 'Settings',
+        icon: SettingsIcon,
+        description: 'Application configuration',
+        badge: null,
+      },
+    ],
   },
 ];
 
@@ -144,16 +211,27 @@ const Navigation: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const theme = useTheme();
+  const [expandedCategories, setExpandedCategories] = useState<{ [key: string]: boolean }>({
+    'Core': true,
+    'Security Testing': true,
+    'Specialized Testing': false,
+    'AI & Analysis': false,
+    'Monitoring & Reports': false,
+    'Resources': false,
+  });
 
   const handleNavigation = (path: string) => {
     navigate(path);
   };
 
-  // Theme-aware colors
+  const toggleCategory = (categoryTitle: string) => {
+    setExpandedCategories(prev => ({
+      ...prev,
+      [categoryTitle]: !prev[categoryTitle]
+    }));
+  };
+
   const isDarkMode = theme.palette.mode === 'dark';
-  const drawerBgColor = isDarkMode ? '#1a1a1a' : '#f5f5f5';
-  const borderColor = isDarkMode ? '#333' : '#e0e0e0';
-  const hoverBgColor = isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)';
 
   return (
     <Drawer
@@ -164,8 +242,8 @@ const Navigation: React.FC = () => {
         '& .MuiDrawer-paper': {
           width: drawerWidth,
           boxSizing: 'border-box',
-          backgroundColor: drawerBgColor,
-          borderRight: `1px solid ${borderColor}`,
+          backgroundColor: isDarkMode ? '#0a0a0a' : '#fafafa',
+          borderRight: `1px solid ${isDarkMode ? '#333' : '#e0e0e0'}`,
           transition: theme.transitions.create(['background-color', 'border-color'], {
             duration: theme.transitions.duration.short,
           }),
@@ -173,91 +251,202 @@ const Navigation: React.FC = () => {
       }}
     >
       <Box sx={{ overflow: 'auto', mt: 8 }}>
-        {/* Warning Header */}
-        <Box sx={{ p: 2, textAlign: 'center' }}>
-          <WarningIcon color="warning" sx={{ fontSize: 40, mb: 1 }} />
-          <Typography variant="caption" color="warning.main" display="block">
-            ⚠️ AUTHORIZED TESTING ONLY
+        {/* Security Warning Header */}
+        <Box sx={{ 
+          p: 3, 
+          textAlign: 'center',
+          background: `linear-gradient(135deg, ${theme.palette.warning.main}15, ${theme.palette.error.main}15)`,
+          border: `1px solid ${theme.palette.warning.main}30`,
+          borderRadius: 2,
+          mx: 2,
+          mb: 3
+        }}>
+          <WarningIcon color="warning" sx={{ fontSize: 32, mb: 1 }} />
+          <Typography variant="overline" color="warning.main" display="block" sx={{ fontWeight: 600 }}>
+            AUTHORIZED TESTING ONLY
           </Typography>
           <Typography variant="caption" color="text.secondary" display="block">
-            Use only on systems you own
+            Use only on systems you own or have explicit permission to test
           </Typography>
         </Box>
-        
-        <Divider sx={{ borderColor: borderColor, mb: 2 }} />
 
-        {/* Navigation Menu */}
-        <List>
-          {menuItems.map((item) => {
-            const IconComponent = item.icon;
-            const isActive = location.pathname === item.path;
-            
-            return (
-              <Tooltip
-                key={item.path}
-                title={item.description}
-                placement="right"
-                arrow
+        {/* Navigation Menu with Categories */}
+        <Box sx={{ px: 1 }}>
+          {menuCategories.map((category) => (
+            <Box key={category.title} sx={{ mb: 2 }}>
+              {/* Category Header */}
+              <ListItemButton
+                onClick={() => toggleCategory(category.title)}
+                sx={{
+                  borderRadius: 2,
+                  mb: 1,
+                  backgroundColor: expandedCategories[category.title] 
+                    ? theme.palette.primary.main + '20' 
+                    : 'transparent',
+                  '&:hover': {
+                    backgroundColor: theme.palette.primary.main + '10',
+                  },
+                }}
               >
-                <ListItem disablePadding>
-                  <ListItemButton
-                    onClick={() => handleNavigation(item.path)}
-                    selected={isActive}
-                    sx={{
-                      mx: 1,
-                      borderRadius: 2,
-                      transition: theme.transitions.create(['background-color', 'color'], {
-                        duration: theme.transitions.duration.short,
-                      }),
-                      '&.Mui-selected': {
-                        backgroundColor: 'primary.main',
-                        color: 'white',
-                        '&:hover': {
-                          backgroundColor: 'primary.dark',
-                        },
-                        '& .MuiListItemIcon-root': {
-                          color: 'white',
-                        },
-                      },
-                      '&:hover': {
-                        backgroundColor: isActive ? 'primary.dark' : hoverBgColor,
-                      },
-                    }}
-                  >
-                    <ListItemIcon
-                      sx={{
-                        color: isActive ? 'white' : 'inherit',
-                        minWidth: 40,
-                        transition: theme.transitions.create('color', {
-                          duration: theme.transitions.duration.short,
-                        }),
-                      }}
-                    >
-                      <IconComponent />
-                    </ListItemIcon>
-                    <ListItemText 
-                      primary={item.label}
-                      primaryTypographyProps={{
-                        fontWeight: isActive ? 600 : 400,
-                        fontSize: '0.875rem',
-                      }}
-                    />
-                  </ListItemButton>
-                </ListItem>
-              </Tooltip>
-            );
-          })}
-        </List>
+                <ListItemIcon sx={{ minWidth: 36 }}>
+                  {expandedCategories[category.title] ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+                </ListItemIcon>
+                <ListItemText 
+                  primary={
+                    <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.8rem' }}>
+                      {category.title.toUpperCase()}
+                    </Typography>
+                  }
+                />
+              </ListItemButton>
 
-        <Divider sx={{ borderColor: borderColor, my: 2 }} />
+              {/* Category Items */}
+              <Collapse in={expandedCategories[category.title]} timeout="auto" unmountOnExit>
+                <List dense sx={{ pl: 2 }}>
+                  {category.items.map((item) => {
+                    const IconComponent = item.icon;
+                    const isActive = location.pathname === item.path;
+                    
+                    return (
+                      <Tooltip
+                        key={item.path}
+                        title={item.description}
+                        placement="right"
+                        arrow
+                      >
+                        <ListItem disablePadding sx={{ mb: 0.5 }}>
+                          <ListItemButton
+                            onClick={() => handleNavigation(item.path)}
+                            selected={isActive}
+                            sx={{
+                              borderRadius: 2,
+                              py: 1,
+                              px: 2,
+                              transition: theme.transitions.create(['background-color', 'color', 'transform'], {
+                                duration: theme.transitions.duration.short,
+                              }),
+                              '&.Mui-selected': {
+                                backgroundColor: 'primary.main',
+                                color: 'white',
+                                transform: 'translateX(4px)',
+                                '&:hover': {
+                                  backgroundColor: 'primary.dark',
+                                },
+                                '& .MuiListItemIcon-root': {
+                                  color: 'white',
+                                },
+                                '& .MuiListItemText-primary': {
+                                  fontWeight: 600,
+                                },
+                              },
+                              '&:hover': {
+                                backgroundColor: isActive 
+                                  ? 'primary.dark' 
+                                  : theme.palette.action.hover,
+                                transform: isActive ? 'translateX(4px)' : 'translateX(2px)',
+                              },
+                            }}
+                          >
+                            <ListItemIcon
+                              sx={{
+                                color: isActive ? 'white' : 'inherit',
+                                minWidth: 36,
+                                transition: theme.transitions.create('color', {
+                                  duration: theme.transitions.duration.short,
+                                }),
+                              }}
+                            >
+                              <IconComponent fontSize="small" />
+                            </ListItemIcon>
+                            <ListItemText 
+                              primary={
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                  <Typography 
+                                    variant="body2" 
+                                    sx={{ 
+                                      fontWeight: isActive ? 600 : 400,
+                                      fontSize: '0.875rem',
+                                    }}
+                                  >
+                                    {item.label}
+                                  </Typography>
+                                  {item.badge && (
+                                    <Chip
+                                      label={item.badge}
+                                      size="small"
+                                      color={item.badgeColor || 'primary'}
+                                      sx={{ 
+                                        height: 20, 
+                                        fontSize: '0.65rem',
+                                        fontWeight: 600,
+                                      }}
+                                    />
+                                  )}
+                                </Box>
+                              }
+                            />
+                          </ListItemButton>
+                        </ListItem>
+                      </Tooltip>
+                    );
+                  })}
+                </List>
+              </Collapse>
+            </Box>
+          ))}
+        </Box>
+
+        <Divider sx={{ mx: 2, my: 3 }} />
+
+        {/* Quick Actions */}
+        <Box sx={{ px: 2, mb: 3 }}>
+          <Typography variant="overline" color="text.secondary" sx={{ mb: 2, display: 'block' }}>
+            Quick Actions
+          </Typography>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<PlayIcon />}
+              onClick={() => navigate('/enhanced-ai-analyzer')}
+              sx={{ 
+                justifyContent: 'flex-start',
+                textTransform: 'none',
+                fontWeight: 500,
+              }}
+            >
+              Start AI Analysis
+            </Button>
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<SpeedIcon />}
+              onClick={() => navigate('/attacks')}
+              sx={{ 
+                justifyContent: 'flex-start',
+                textTransform: 'none',
+                fontWeight: 500,
+              }}
+            >
+              Launch Attack
+            </Button>
+          </Box>
+        </Box>
 
         {/* Footer Info */}
-        <Box sx={{ p: 2, textAlign: 'center' }}>
-          <Typography variant="caption" color="text.secondary" display="block">
-            DevSecOps Tool
+        <Box sx={{ 
+          p: 2, 
+          textAlign: 'center',
+          backgroundColor: isDarkMode ? '#1a1a1a' : '#f5f5f5',
+          borderRadius: 2,
+          mx: 2,
+          mb: 2
+        }}>
+          <Typography variant="caption" color="text.secondary" display="block" sx={{ fontWeight: 500 }}>
+            Security Testing Platform
           </Typography>
           <Typography variant="caption" color="text.secondary" display="block">
-            v2.0.0 - Enhanced Security Testing
+            v2.1.0 - AI Enhanced
           </Typography>
           <Typography 
             variant="caption" 

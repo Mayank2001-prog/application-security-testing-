@@ -343,6 +343,7 @@ const EnhancedAIAnalyzer: React.FC = () => {
   };
 
   const getSeverityColor = (severity: string) => {
+    if (!severity) return 'default';
     switch (severity.toLowerCase()) {
       case 'critical': return 'error';
       case 'high': return 'warning';
@@ -353,6 +354,7 @@ const EnhancedAIAnalyzer: React.FC = () => {
   };
 
   const getSeverityIcon = (severity: string) => {
+    if (!severity) return <InfoIcon />;
     switch (severity.toLowerCase()) {
       case 'critical': return <ErrorIcon />;
       case 'high': return <WarningIcon />;
@@ -363,6 +365,7 @@ const EnhancedAIAnalyzer: React.FC = () => {
   };
 
   const getRiskLevelColor = (level: string) => {
+    if (!level) return '#9e9e9e';
     switch (level.toLowerCase()) {
       case 'critical': return '#f44336';
       case 'high': return '#ff9800';

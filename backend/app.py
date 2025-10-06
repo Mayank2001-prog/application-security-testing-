@@ -62,6 +62,27 @@ except ImportError as e:
     print(f"Advanced attack modules not available: {e}")
     ADVANCED_ATTACKS_AVAILABLE = False
 
+# Import AI Learning System
+try:
+    from ai_learning_system.ai_integration import get_ai_integration, ai_learn_from_attack
+    AI_LEARNING_AVAILABLE = True
+    print("AI Learning System loaded successfully")
+except ImportError as e:
+    print(f"AI Learning System not available: {e}")
+    AI_LEARNING_AVAILABLE = False
+
+# Re-import advanced attacks if needed
+try:
+    from attacks.mobile_security import MobileSecurityTest
+    from attacks.api_security_advanced import APISecurityAdvanced
+    from attacks.password_analyzer import PasswordAnalyzer
+    from attacks.waf_bypass import WAFBypassTest
+    from attacks.vulnerability_scanner import VulnerabilityScanner
+    ADVANCED_ATTACKS_AVAILABLE = True
+except ImportError as e:
+    print(f"Advanced attack modules not available: {e}")
+    ADVANCED_ATTACKS_AVAILABLE = False
+
 from monitoring.attack_monitor import AttackMonitor
 from utils.config import Config
 from utils.logger import setup_logger
@@ -279,6 +300,7 @@ class AttackController:
                     }
                     socketio.emit('attack_update', attack_data)
                     logger.info(f"Sent attack update for {attack_id}: {stats.get('requests_sent', 0)} requests sent")
+                    print(f"DEBUG: Emitting attack_update for {attack_id}: {stats.get('requests_sent', 0)} requests")
             
             # Attack completed
             active_attacks[attack_id]['status'] = 'completed'
@@ -293,6 +315,25 @@ class AttackController:
                 except Exception as e:
                     logger.error(f"Error getting results for {attack_id}: {e}")
                     attack_logger.log_attack_error(attack_id, f"Error getting results: {e}")
+            
+            # Learn from attack execution
+            if AI_LEARNING_AVAILABLE:
+                try:
+                    final_stats = attack_instance.get_stats()
+                    success = final_stats.get('successful_requests', 0) > 0
+                    details = {
+                        'attack_type': attack_type,
+                        'target': target,
+                        'params': params,
+                        'stats': final_stats,
+                        'results': final_results,
+                        'success_factors': ['proper_target_config', 'adequate_resources'] if success else [],
+                        'failure_reasons': ['target_unreachable', 'insufficient_resources'] if not success else []
+                    }
+                    ai_learn_from_attack(attack_type, success, details)
+                    logger.info(f"AI learned from {attack_type} attack execution")
+                except Exception as e:
+                    logger.error(f"Error in AI learning: {e}")
             
             # Log attack completion
             final_stats = attack_instance.get_stats()

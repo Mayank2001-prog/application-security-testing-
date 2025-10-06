@@ -262,13 +262,30 @@ class SQLInjectionAttack(BaseAttack):
                 connector=aiohttp.TCPConnector(limit=50)
             )
             
-            # Build target URL
-            if target.get('use_ssl', False):
-                base_url = f"https://{target['host']}:{target.get('port', 443)}"
-            else:
-                base_url = f"http://{target['host']}:{target.get('port', 80)}"
+            # Build target URL - Handle full URLs properly
+            target_url = target.get('url', '')
+            if not target_url:
+                # If no full URL provided, build from components
+                host = target.get('host', '')
+                if host.startswith('http://') or host.startswith('https://'):
+                    target_url = host
+                else:
+                    if target.get('use_ssl', False):
+                        port = target.get('port', 443)
+                        if port == 443:
+                            base_url = f"https://{host}"
+                        else:
+                            base_url = f"https://{host}:{port}"
+                    else:
+                        port = target.get('port', 80)
+                        if port == 80:
+                            base_url = f"http://{host}"
+                        else:
+                            base_url = f"http://{host}:{port}"
+                    
+                    target_url = urljoin(base_url, target.get('path', '/'))
             
-            target_url = urljoin(base_url, target.get('path', '/'))
+            self.log(f"Target URL: {target_url}")
             
             # Get attack configuration
             injection_type = params.get('injection_type', 'comprehensive')
@@ -313,13 +330,30 @@ class SQLInjectionAttack(BaseAttack):
             # Initialize session
             self.session = requests.Session()
             
-            # Build target URL
-            if target.get('use_ssl', False):
-                base_url = f"https://{target['host']}:{target.get('port', 443)}"
-            else:
-                base_url = f"http://{target['host']}:{target.get('port', 80)}"
+            # Build target URL - Handle full URLs properly
+            target_url = target.get('url', '')
+            if not target_url:
+                # If no full URL provided, build from components
+                host = target.get('host', '')
+                if host.startswith('http://') or host.startswith('https://'):
+                    target_url = host
+                else:
+                    if target.get('use_ssl', False):
+                        port = target.get('port', 443)
+                        if port == 443:
+                            base_url = f"https://{host}"
+                        else:
+                            base_url = f"https://{host}:{port}"
+                    else:
+                        port = target.get('port', 80)
+                        if port == 80:
+                            base_url = f"http://{host}"
+                        else:
+                            base_url = f"http://{host}:{port}"
+                    
+                    target_url = urljoin(base_url, target.get('path', '/'))
             
-            target_url = urljoin(base_url, target.get('path', '/'))
+            self.log(f"Target URL: {target_url}")
             
             # Get attack configuration
             injection_points = params.get('injection_points', 'GET,POST,COOKIE,HEADER').split(',')
