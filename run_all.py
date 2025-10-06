@@ -77,23 +77,26 @@ class SystemLauncher:
         except:
             return True
     
-    def wait_for_service(self, url, name, timeout=120):
-        """Wait for service to be ready"""
+    def wait_for_service(self, url, name, timeout=None):
+        """Wait for service to be ready. If timeout is None, wait indefinitely."""
         self.print_status(f"Waiting for {name} to start...", "info")
         
         start_time = time.time()
-        while time.time() - start_time < timeout:
+        while True:
             try:
                 response = requests.get(url, timeout=2)
                 if response.status_code == 200:
                     self.print_status(f"{name} is ready!", "success")
                     return True
-            except:
+            except Exception:
                 pass
-            time.sleep(2)  # Check every 2 seconds instead of 1
-        
-        self.print_status(f"{name} failed to start within {timeout} seconds", "error")
-        return False
+            
+            # If timeout specified and exceeded, report but continue waiting to avoid hard fail
+            if timeout is not None and (time.time() - start_time) >= timeout:
+                self.print_status(f"{name} not ready yet (continuing to wait)...", "warning")
+                timeout = None  # Only warn once, then wait indefinitely
+            
+            time.sleep(2)
     
     def install_dependencies(self):
         """Install required dependencies"""
@@ -124,7 +127,12 @@ class SystemLauncher:
         
         if not self.check_port(5001):
             self.print_status("Port 5001 is already in use", "warning")
-            return None
+            # If another instance is already running and healthy, accept it
+            if self.wait_for_service("http://localhost:5001/api/ai/health", "AI Learning System", timeout=10):
+                self.processes['ai'] = None
+                return 'external'
+            else:
+                return None
         
         try:
             ai_dir = self.project_root / "ai_learning_system"
@@ -135,7 +143,7 @@ class SystemLauncher:
             self.processes['ai'] = process
             self.print_status("AI Learning System started (PID: {})".format(process.pid), "success")
             
-            # Wait for AI system to be ready
+            # Wait for AI system to be ready (no hard timeout)
             if self.wait_for_service("http://localhost:5001/api/ai/health", "AI Learning System"):
                 return process
             else:
@@ -152,7 +160,12 @@ class SystemLauncher:
         
         if not self.check_port(5000):
             self.print_status("Port 5000 is already in use", "warning")
-            return None
+            # If an instance is running and healthy, accept it
+            if self.wait_for_service("http://localhost:5000/api/system-info", "Backend Server", timeout=10):
+                self.processes['backend'] = None
+                return 'external'
+            else:
+                return None
         
         try:
             backend_dir = self.project_root / "backend"
@@ -163,7 +176,7 @@ class SystemLauncher:
             self.processes['backend'] = process
             self.print_status("Backend Server started (PID: {})".format(process.pid), "success")
             
-            # Wait for backend to be ready
+            # Wait for backend to be ready (no hard timeout)
             if self.wait_for_service("http://localhost:5000/api/system-info", "Backend Server"):
                 return process
             else:
@@ -180,7 +193,12 @@ class SystemLauncher:
         
         if not self.check_port(3000):
             self.print_status("Port 3000 is already in use", "warning")
-            return None
+            # If an instance is running and healthy, accept it
+            if self.wait_for_service("http://localhost:3000", "Frontend Server", timeout=10):
+                self.processes['frontend'] = None
+                return 'external'
+            else:
+                return None
         
         try:
             frontend_dir = self.project_root / "frontend"
@@ -191,7 +209,7 @@ class SystemLauncher:
             self.processes['frontend'] = process
             self.print_status("Frontend Server started (PID: {})".format(process.pid), "success")
             
-            # Wait for frontend to be ready
+            # Wait for frontend to be ready (no hard timeout)
             if self.wait_for_service("http://localhost:3000", "Frontend Server"):
                 return process
             else:
@@ -272,6 +290,11 @@ class SystemLauncher:
         # Set up signal handlers
         signal.signal(signal.SIGINT, self.signal_handler)
         signal.signal(signal.SIGTERM, self.signal_handler)
+        # Ensure children stop if terminal/session closes
+        try:
+            signal.signal(signal.SIGHUP, self.signal_handler)
+        except Exception:
+            pass
         
         # Print banner
         self.print_banner()
@@ -282,23 +305,27 @@ class SystemLauncher:
         # Start all services
         self.print_status("Starting all services...", "info")
         
-        # Start AI System
+        # Start AI System (accept existing healthy instance)
         ai_process = self.start_ai_system()
         if not ai_process:
-            self.print_status("Failed to start AI system", "error")
-            return False
+            # As a fallback, keep waiting for an external instance that might be starting elsewhere
+            if not self.wait_for_service("http://localhost:5001/api/ai/health", "AI Learning System", timeout=None):
+                self.print_status("Failed to start AI system", "error")
+                return False
         
-        # Start Backend
+        # Start Backend (accept existing healthy instance)
         backend_process = self.start_backend()
         if not backend_process:
-            self.print_status("Failed to start backend", "error")
-            return False
+            if not self.wait_for_service("http://localhost:5000/api/system-info", "Backend Server", timeout=None):
+                self.print_status("Failed to start backend", "error")
+                return False
         
-        # Start Frontend
+        # Start Frontend (accept existing healthy instance)
         frontend_process = self.start_frontend()
         if not frontend_process:
-            self.print_status("Failed to start frontend", "error")
-            return False
+            if not self.wait_for_service("http://localhost:3000", "Frontend Server", timeout=None):
+                self.print_status("Failed to start frontend", "error")
+                return False
         
         # Print services info
         self.print_services_info()
