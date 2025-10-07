@@ -93,9 +93,11 @@ const AttackMonitoringDashboard: React.FC<AttackMonitoringDashboardProps> = ({ o
       setLoading(true);
       const response = await apiService.getActiveAttacks();
       if (response.success && response.data) {
+        console.log('📊 Loaded active attacks:', response.data);
         setActiveAttacks(response.data);
       }
     } catch (error) {
+      console.error('Error loading active attacks:', error);
       onShowNotification('Failed to load active attacks', 'error');
     } finally {
       setLoading(false);
@@ -119,6 +121,7 @@ const AttackMonitoringDashboard: React.FC<AttackMonitoringDashboardProps> = ({ o
     
     // Set up real-time updates
     const handleAttackUpdate = (data: any) => {
+      console.log('📊 Monitoring dashboard received attack update:', data);
       setActiveAttacks(prev => {
         const updated = [...prev];
         const index = updated.findIndex(attack => attack.id === data.id);

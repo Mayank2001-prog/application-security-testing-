@@ -73,23 +73,21 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
   // Socket event handlers
   useEffect(() => {
     const handleAttackUpdate = (data: any) => {
+      console.log('🔄 Attack update received in AttackPanel:', data);
+      
+      if (!data || !data.id) return;
+      
       setActiveAttacks(prev => {
-        if (!data || !data.id) return prev;
-        
         const updated = [...prev];
         const index = updated.findIndex(attack => attack && attack.id === data.id);
         
         if (index >= 0) {
           // Better handling for high concurrency - merge stats properly
-          if (data.stats) {
-            updated[index] = { 
-              ...updated[index], 
-              ...data,
-              stats: { ...updated[index].stats, ...data.stats }
-            };
-          } else {
-            updated[index] = { ...data };
-          }
+          updated[index] = { 
+            ...updated[index], 
+            ...data,
+            stats: data.stats ? { ...updated[index].stats, ...data.stats } : updated[index].stats
+          };
         } else {
           updated.push(data);
         }
@@ -112,10 +110,23 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
       }
     };
 
+    const handleAttackComplete = (data: any) => {
+      console.log('✅ Attack completed:', data);
+      setActiveAttacks(prev => 
+        prev.map(attack => 
+          attack.id === data.id 
+            ? { ...attack, status: 'completed', endTime: new Date().toISOString() }
+            : attack
+        )
+      );
+    };
+
     socketService.on('attack_update', handleAttackUpdate);
+    socketService.on('attack_complete', handleAttackComplete);
     
     return () => {
       socketService.off('attack_update', handleAttackUpdate);
+      socketService.off('attack_complete', handleAttackComplete);
     };
   }, [attackStatus?.id]);
   const [socketConnected, setSocketConnected] = useState(false);
@@ -166,6 +177,7 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
 
   useEffect(() => {
     loadAttackTypes();
+    loadActiveAttacks(); // Load active attacks on component mount
     
     // Set up socket connection
     socketService.connect();
@@ -211,6 +223,20 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
     };
   }, [loadAttackTypes, onAttackUpdate]);
 
+  const loadActiveAttacks = async () => {
+    try {
+      console.log('🔄 Loading active attacks...');
+      const response = await apiService.getActiveAttacks();
+      console.log('📊 Active attacks response:', response);
+      if (response.success) {
+        setActiveAttacks(response.data || []);
+        console.log('✅ Active attacks loaded:', response.data?.length || 0, 'attacks');
+      }
+    } catch (error) {
+      console.error('❌ Error loading active attacks:', error);
+    }
+  };
+
   const handleParamChange = (name: string, value: any) => {
     setParams(prev => ({
       ...prev,
@@ -232,13 +258,21 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
         params
       };
 
+      console.log('🚀 Starting attack with data:', formData);
       const result = await apiService.startAttack(formData);
+      console.log('📊 Attack start result:', result);
+      
       if (result.success) {
-        onShowNotification('Attack started successfully', 'success');
+        onShowNotification(`Attack started successfully! ID: ${result.attack_id}`, 'success');
+        // Load active attacks immediately
+        setTimeout(() => {
+          loadActiveAttacks();
+        }, 1000);
       } else {
         onShowNotification(`Failed to start attack: ${result.error}`, 'error');
       }
     } catch (error) {
+      console.error('❌ Attack start error:', error);
       onShowNotification('Failed to start attack', 'error');
     } finally {
       setLoading(false);
@@ -247,7 +281,10 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
 
   const handleStopAttack = async (attackId: string) => {
     try {
+      console.log('🛑 Stopping attack:', attackId);
       const result = await apiService.stopAttack(attackId);
+      console.log('📊 Stop attack result:', result);
+      
       if (result.success) {
         onShowNotification(`Attack ${attackId} stopped successfully`, 'info');
         
@@ -259,15 +296,22 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
               : attack
           )
         );
+        
+        // Reload active attacks to get updated status
+        setTimeout(() => {
+          loadActiveAttacks();
+        }, 1000);
       } else {
         onShowNotification(`Failed to stop attack: ${result.error}`, 'error');
       }
     } catch (error) {
+      console.error('❌ Stop attack error:', error);
       onShowNotification('Failed to stop attack', 'error');
     }
   };
 
   const handleGenerateReport = (attackId: string) => {
+    console.log('📊 Generating report for attack:', attackId);
     setSelectedReportAttack(attackId);
     setShowReportGenerator(true);
   };

@@ -115,6 +115,37 @@ limiter = Limiter(
 active_attacks = {}
 attack_monitor = AttackMonitor()
 config = Config()
+
+# Auto-cleanup function
+def auto_cleanup_attacks():
+    """Automatically clean up stale attacks"""
+    current_time = time.time()
+    stale_attacks = []
+    
+    for attack_id, attack_data in list(active_attacks.items()):
+        if attack_data.get('status') == 'running':
+            start_time = attack_data.get('start_time', 0)
+            if isinstance(start_time, str):
+                try:
+                    start_time = datetime.fromisoformat(start_time.replace('Z', '+00:00')).timestamp()
+                except:
+                    start_time = 0
+            
+            # Auto-cleanup after 5 minutes
+            if current_time - start_time > 300:
+                print(f"🧹 Auto-cleaning stale attack: {attack_id}")
+                attack_data['status'] = 'timeout'
+                attack_data['end_time'] = datetime.now().isoformat()
+                stale_attacks.append(attack_id)
+    
+    # Remove stale attacks
+    for attack_id in stale_attacks:
+        if attack_id in active_attacks:
+            del active_attacks[attack_id]
+        if attack_id in attack_controller.attack_threads:
+            del attack_controller.attack_threads[attack_id]
+    
+    return len(stale_attacks)
 db_manager = DatabaseManager()
 jwt_auth = JWTAuth()
 
@@ -188,6 +219,9 @@ class AttackController:
             if not target.get('host'):
                 raise ValueError("Target host is required")
             
+            # Normalize target
+            normalized_target = self._normalize_target(target)
+            
             # Generate unique attack ID
             attack_id = f"{attack_type}_{int(time.time())}"
             
@@ -197,17 +231,19 @@ class AttackController:
             # Start attack in separate thread
             attack_thread = threading.Thread(
                 target=self._run_attack,
-                args=(attack_id, attack_instance, target, params),
+                args=(attack_id, attack_instance, normalized_target, params),
                 daemon=True
             )
             
-            # Store attack info
+            # Store attack info with normalized target
             active_attacks[attack_id] = {
                 'id': attack_id,
+                'attack_id': attack_id,  # Include both for compatibility
                 'type': attack_type,
-                'target': target,
+                'target': normalized_target,
                 'params': params,
                 'start_time': datetime.now().isoformat(),
+                'end_time': None,
                 'status': 'starting',
                 'stats': attack_instance.get_stats(),
                 'instance': attack_instance
@@ -222,6 +258,26 @@ class AttackController:
         except Exception as e:
             logger.error(f"Failed to start attack: {e}")
             raise
+    
+    def _normalize_target(self, target):
+        """Normalize target to ensure consistent format"""
+        normalized = target.copy()
+        
+        # Extract clean hostname
+        host = target.get('host', '')
+        if host.startswith('http://') or host.startswith('https://'):
+            host = host.split('://', 1)[1]
+        if '/' in host:
+            host = host.split('/', 1)[0]
+        if ':' in host and not host.count(':') > 1:  # Not IPv6
+            host = host.split(':', 1)[0]
+        
+        normalized['host'] = host
+        normalized['port'] = target.get('port', 80)
+        normalized['path'] = target.get('path', '/')
+        normalized['protocol'] = 'https' if normalized['port'] == 443 else 'http'
+        
+        return normalized
     
     def _run_attack(self, attack_id, attack_instance, target, params):
         """Run attack in background thread"""
@@ -251,7 +307,6 @@ class AttackController:
             update_counter = 0
             # Ensure params is a dict
             if isinstance(params, str):
-                import json
                 try:
                     params = json.loads(params)
                 except:
@@ -278,8 +333,8 @@ class AttackController:
                 # Send updates more frequently for high concurrency attacks
                 should_update = (
                     update_counter % 2 == 0 or  # Every 1 second (0.5 * 2)
-                    stats.get('requests_sent', 0) % 25 == 0 or  # Every 25 requests
-                    stats.get('packets_sent', 0) % 25 == 0 or  # Every 25 packets
+                    stats.get('requests_sent', 0) % 10 == 0 or  # Every 10 requests
+                    stats.get('packets_sent', 0) % 10 == 0 or  # Every 10 packets
                     update_counter % 10 == 0  # Every 5 seconds
                 )
                 
@@ -300,11 +355,12 @@ class AttackController:
                     }
                     socketio.emit('attack_update', attack_data)
                     logger.info(f"Sent attack update for {attack_id}: {stats.get('requests_sent', 0)} requests sent")
-                    print(f"DEBUG: Emitting attack_update for {attack_id}: {stats.get('requests_sent', 0)} requests")
+                    print(f"🔄 Emitting attack_update for {attack_id}: {stats.get('requests_sent', 0)} requests, {stats.get('successful_requests', 0)} successful")
             
             # Attack completed
             active_attacks[attack_id]['status'] = 'completed'
             active_attacks[attack_id]['end_time'] = datetime.now().isoformat()
+            print(f"🎯 Attack {attack_id} completed successfully")
             
             # Get final results
             final_results = {}
@@ -322,7 +378,7 @@ class AttackController:
                     final_stats = attack_instance.get_stats()
                     success = final_stats.get('successful_requests', 0) > 0
                     details = {
-                        'attack_type': attack_type,
+                        'attack_type': active_attacks[attack_id]['type'],
                         'target': target,
                         'params': params,
                         'stats': final_stats,
@@ -330,8 +386,8 @@ class AttackController:
                         'success_factors': ['proper_target_config', 'adequate_resources'] if success else [],
                         'failure_reasons': ['target_unreachable', 'insufficient_resources'] if not success else []
                     }
-                    ai_learn_from_attack(attack_type, success, details)
-                    logger.info(f"AI learned from {attack_type} attack execution")
+                    ai_learn_from_attack(active_attacks[attack_id]['type'], success, details)
+                    logger.info(f"AI learned from {active_attacks[attack_id]['type']} attack execution")
                 except Exception as e:
                     logger.error(f"Error in AI learning: {e}")
             
@@ -350,19 +406,34 @@ class AttackController:
                     'attack_id': attack_id,
                     'attack_type': active_attacks[attack_id]['type'],
                     'target_host': active_attacks[attack_id]['target'].get('host', ''),
-                    'target_port': active_attacks[attack_id]['target'].get('port'),
-                    'parameters': active_attacks[attack_id]['params'],
+                    'target_port': active_attacks[attack_id]['target'].get('port', 80),
+                    'target_path': active_attacks[attack_id]['target'].get('path', '/'),
+                    'target_protocol': active_attacks[attack_id]['target'].get('protocol', 'http'),
+                    'parameters': json.dumps(active_attacks[attack_id]['params']),
                     'status': active_attacks[attack_id]['status'],
                     'start_time': active_attacks[attack_id]['start_time'],
                     'end_time': active_attacks[attack_id]['end_time'],
-                    'duration': time.time() - self.start_time if hasattr(self, 'start_time') else 0,
-                    'results': active_attacks[attack_id].get('results', {}),
-                    'vulnerabilities_found': active_attacks[attack_id].get('results', {}).get('vulnerabilities', []),
-                    'success': True
+                    'duration': final_stats.get('duration', 0),
+                    'results': json.dumps({
+                        'final_stats': final_stats,
+                        'results': final_results,
+                        'summary': {
+                            'total_requests': final_stats.get('requests_sent', 0),
+                            'total_packets': final_stats.get('packets_sent', 0),
+                            'successful_requests': final_stats.get('successful_requests', 0),
+                            'success_rate': final_stats.get('success_rate', 0),
+                            'avg_response_time': final_stats.get('avg_response_time', 0)
+                        }
+                    }),
+                    'vulnerabilities_found': json.dumps(final_results.get('vulnerabilities', [])),
+                    'success': final_stats.get('successful_requests', 0) > 0 or final_stats.get('packets_sent', 0) > 0
                 }
                 db_manager.save_attack(attack_data)
+                logger.info(f"Attack {attack_id} saved to database")
+                print(f"💾 Attack {attack_id} saved to database")
             except Exception as e:
                 logger.error(f"Error saving attack to database: {e}")
+                print(f"❌ Error saving attack to database: {e}")
             
             # Final update with completion status
             if attack_id in active_attacks:
@@ -378,7 +449,23 @@ class AttackController:
                     'results': active_attacks[attack_id].get('results', [])
                 }
                 socketio.emit('attack_update', final_attack_data)
-            logger.info(f"Attack {attack_id} completed")
+                socketio.emit('attack_complete', final_attack_data)
+                logger.info(f"Attack {attack_id} completed successfully")
+                print(f"📡 Emitted attack_complete event for {attack_id}")
+                
+                # Remove from active attacks after completion
+                if attack_id in active_attacks:
+                    # Clean up attack instance to free memory
+                    if 'instance' in active_attacks[attack_id]:
+                        del active_attacks[attack_id]['instance']
+                    del active_attacks[attack_id]
+                if attack_id in attack_controller.attack_threads:
+                    del attack_controller.attack_threads[attack_id]
+                print(f"🧹 Cleaned up attack {attack_id} from active attacks")
+                
+                # Force garbage collection to free memory
+                import gc
+                gc.collect()
             
         except Exception as e:
             logger.error(f"Attack {attack_id} failed: {e}")
@@ -414,18 +501,42 @@ class AttackController:
                 raise ValueError(f"Attack {attack_id} not found")
             
             attack_info = active_attacks[attack_id]
-            if attack_info['status'] == 'running':
+            print(f"🛑 Stopping attack {attack_id}, current status: {attack_info['status']}")
+            
+            if attack_info['status'] in ['running', 'starting']:
                 attack_info['status'] = 'stopping'
-                attack_info['instance'].stop()
+                
+                # Stop the attack instance
+                if 'instance' in attack_info and attack_info['instance']:
+                    try:
+                        attack_info['instance'].stop()
+                        print(f"✅ Attack instance stopped for {attack_id}")
+                    except Exception as e:
+                        print(f"⚠️ Error stopping attack instance: {e}")
                 
                 # Wait for thread to finish
                 if attack_id in self.attack_threads:
-                    self.attack_threads[attack_id].join(timeout=10)
+                    thread = self.attack_threads[attack_id]
+                    if thread.is_alive():
+                        print(f"⏳ Waiting for attack thread to finish...")
+                        thread.join(timeout=5)
+                        if thread.is_alive():
+                            print(f"⚠️ Thread still alive after timeout, force stopping...")
                 
                 attack_info['status'] = 'stopped'
                 attack_info['end_time'] = datetime.now().isoformat()
                 
-                # Create serializable data for socket emission (exclude 'instance')
+                # Remove from active attacks
+                del active_attacks[attack_id]
+                if attack_id in self.attack_threads:
+                    del self.attack_threads[attack_id]
+                
+                # Force garbage collection after stopping attack
+                import gc
+                gc.collect()
+                print(f"🧹 Memory cleaned up for attack {attack_id}")
+                
+                # Create serializable data for socket emission
                 serializable_data = {
                     'id': attack_info['id'],
                     'type': attack_info['type'],
@@ -439,12 +550,17 @@ class AttackController:
                 }
                 
                 socketio.emit('attack_update', serializable_data)
-                logger.info(f"Stopped attack {attack_id}")
+                socketio.emit('attack_complete', serializable_data)
+                logger.info(f"✅ Successfully stopped attack {attack_id}")
+                print(f"✅ Attack {attack_id} stopped and removed from active attacks")
+            else:
+                print(f"ℹ️ Attack {attack_id} is already {attack_info['status']}")
             
             return True
             
         except Exception as e:
-            logger.error(f"Failed to stop attack {attack_id}: {e}")
+            logger.error(f"❌ Failed to stop attack {attack_id}: {e}")
+            print(f"❌ Error stopping attack {attack_id}: {e}")
             raise
     
     def get_attack_status(self, attack_id):
@@ -650,28 +766,28 @@ def get_attack_history():
             'error': str(e)
         }), 500
 
-@app.route('/api/attacks/<attack_id>/details', methods=['GET'])
+@app.route('/api/attacks/history/<attack_id>', methods=['GET'])
 def get_attack_details(attack_id):
     """Get detailed attack information"""
     try:
-        attack = db_manager.get_attack_by_id(attack_id)
-        
-        if not attack:
+        details = db_manager.get_attack_by_id(attack_id)
+        if details:
+            return jsonify({
+                'success': True,
+                'data': details
+            })
+        else:
             return jsonify({
                 'success': False,
                 'error': 'Attack not found'
             }), 404
-        
-        return jsonify({
-            'success': True,
-            'data': attack
-        })
     except Exception as e:
         logger.error(f"Error getting attack details: {e}")
         return jsonify({
             'success': False,
             'error': str(e)
         }), 500
+
 
 @app.route('/api/vulnerabilities', methods=['GET'])
 def get_vulnerability_reports():
@@ -862,6 +978,33 @@ def get_all_logs():
 def get_active_attacks():
     """Get all active attacks with detailed information"""
     try:
+        # Clean up stale attacks first
+        current_time = time.time()
+        stale_attacks = []
+        
+        for attack_id, attack_data in list(active_attacks.items()):
+            if attack_data.get('status') == 'running':
+                start_time = attack_data.get('start_time', 0)
+                if isinstance(start_time, str):
+                    try:
+                        start_time = datetime.fromisoformat(start_time.replace('Z', '+00:00')).timestamp()
+                    except:
+                        start_time = 0
+                
+                # If attack running for more than 5 minutes, mark as stale
+                if current_time - start_time > 300:  # 5 minutes
+                    print(f"🧹 Cleaning up stale attack: {attack_id}")
+                    attack_data['status'] = 'timeout'
+                    attack_data['end_time'] = datetime.now().isoformat()
+                    stale_attacks.append(attack_id)
+        
+        # Remove stale attacks
+        for attack_id in stale_attacks:
+            if attack_id in active_attacks:
+                del active_attacks[attack_id]
+            if attack_id in attack_controller.attack_threads:
+                del attack_controller.attack_threads[attack_id]
+        
         attacks = []
         for attack_id, attack_data in active_attacks.items():
             attack_info = {
@@ -1043,6 +1186,22 @@ try:
 except Exception as e:
     print(f"AI Security Assistant modules not available: {e}")
 
+# Background cleanup thread
+def cleanup_worker():
+    """Background worker for periodic cleanup"""
+    while True:
+        try:
+            time.sleep(60)  # Run every minute
+            cleaned = auto_cleanup_attacks()
+            if cleaned > 0:
+                print(f"🧹 Auto-cleaned {cleaned} stale attacks")
+        except Exception as e:
+            print(f"❌ Cleanup error: {e}")
+
+# Start cleanup thread
+cleanup_thread = threading.Thread(target=cleanup_worker, daemon=True)
+cleanup_thread.start()
+
 if __name__ == '__main__':
     # Ensure proper port binding
     port = int(os.environ.get('PORT', 5000))
@@ -1052,6 +1211,7 @@ if __name__ == '__main__':
     logger.info(f"Available attack modules: {len(attack_controller.attack_modules)}")
     logger.info(f"Password attacks available: {PASSWORD_ATTACKS_AVAILABLE}")
     logger.info(f"Web application attacks available: {WEB_ATTACKS_AVAILABLE}")
+    logger.info("🧹 Auto-cleanup enabled (5min timeout)")
     
     # Start the application
     socketio.run(

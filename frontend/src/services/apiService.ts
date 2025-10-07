@@ -129,6 +129,26 @@ class ApiService {
     }
   }
 
+  async getAttackHistory(): Promise<ApiResponse<any[]>> {
+    try {
+      const response = await this.api.get('/api/attacks/history');
+      return response.data;
+    } catch (error) {
+      console.error('Error getting attack history:', error);
+      throw error;
+    }
+  }
+
+  async getAttackDetails(attackId: string): Promise<ApiResponse<any>> {
+    try {
+      const response = await this.api.get(`/api/attacks/history/${attackId}`);
+      return response.data;
+    } catch (error) {
+      console.error('Error getting attack details:', error);
+      throw error;
+    }
+  }
+
   // Error handling
   private handleError(error: any): ApiResponse {
     if (error.response) {

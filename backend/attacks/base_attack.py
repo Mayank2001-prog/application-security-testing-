@@ -123,13 +123,21 @@ class BaseAttack(ABC):
         
         return current_stats
     
-    def _update_stats(self, packets: int = 0, bytes: int = 0) -> None:
+    def _update_stats(self, packets: int = 0, bytes: int = 0, requests: int = 0, successful_requests: int = 0) -> None:
         """Update attack statistics"""
         self.stats['packets_sent'] += packets
         self.stats['bytes_sent'] += bytes
+        self.stats['requests_sent'] += requests
+        self.stats['successful_requests'] += successful_requests
+        
+        # Cap arrays to prevent memory bloat
+        if len(self.stats['response_times']) > 500:
+            self.stats['response_times'] = self.stats['response_times'][-500:]
+        if len(self.stats['errors']) > 100:
+            self.stats['errors'] = self.stats['errors'][-100:]
         
         # Force stats update for high concurrency monitoring
-        if self.stats['packets_sent'] % 50 == 0:  # Update every 50 packets/requests
+        if self.stats['packets_sent'] % 100 == 0:  # Update every 100 packets/requests
             self._force_stats_update()
     
     def _add_error(self, error: str) -> None:
@@ -149,6 +157,18 @@ class BaseAttack(ABC):
         """Get attack results with detailed impact analysis"""
         stats = self.get_stats()
         
+        # For TCP attacks, use packets_sent if requests_sent is 0
+        total_requests = stats.get('requests_sent', 0)
+        if total_requests == 0 and stats.get('packets_sent', 0) > 0:
+            total_requests = stats.get('packets_sent', 0)
+        
+        # Calculate success rate for TCP attacks
+        success_rate = stats.get('success_rate', 0)
+        if total_requests > 0 and success_rate == 0 and stats.get('packets_sent', 0) > 0:
+            # For TCP attacks, success is based on packets sent vs errors
+            error_count = len(stats.get('errors', []))
+            success_rate = max(0, (stats.get('packets_sent', 0) - error_count) / stats.get('packets_sent', 1) * 100)
+        
         return {
             'success': True,
             'vulnerabilities': self._get_vulnerabilities(),
@@ -160,14 +180,14 @@ class BaseAttack(ABC):
             'performance_impact': self._get_performance_impact(),
             'target_analysis': self._get_target_analysis(),
             'summary': {
-                'total_requests': stats.get('requests_sent', 0),
+                'total_requests': total_requests,
                 'total_packets': stats.get('packets_sent', 0),
-                'success_rate': stats.get('success_rate', 0),
+                'success_rate': success_rate,
                 'avg_response_time': self._calculate_avg_response_time(),
                 'risk_level': self._calculate_risk_level(),
                 'duration': stats.get('duration', 0),
-                'target_affected': stats.get('success_rate', 0) > 50,
-                'service_disruption': stats.get('success_rate', 0) > 80,
+                'target_affected': success_rate > 50,
+                'service_disruption': success_rate > 80,
                 'data_exposed': len(self._get_vulnerabilities()) > 0,
                 'system_compromised': self._calculate_risk_level() == 'High'
             }

@@ -161,9 +161,11 @@ class DatabaseManager:
             conn = sqlite3.connect(self.db_path)
             cursor = conn.cursor()
             
-            cursor.execute('SELECT * FROM attacks WHERE attack_id = ?', (attack_id,))
-            row = cursor.fetchone()
+            cursor.execute('''
+                SELECT * FROM attacks WHERE attack_id = ?
+            ''', (attack_id,))
             
+            row = cursor.fetchone()
             if row:
                 columns = [description[0] for description in cursor.description]
                 attack = dict(zip(columns, row))
@@ -173,6 +175,13 @@ class DatabaseManager:
                 attack['vulnerabilities_found'] = json.loads(attack['vulnerabilities_found']) if attack['vulnerabilities_found'] else []
                 conn.close()
                 return attack
+            else:
+                conn.close()
+                return None
+                
+        except Exception as e:
+            print(f"Error getting attack by ID: {e}")
+            return None
             
             conn.close()
             return None
