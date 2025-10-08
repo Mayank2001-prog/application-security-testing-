@@ -187,6 +187,7 @@ attack_logs/
 reports/
 *.pcap
 *.pcapng
+attack.db
 
 # Configuration files with sensitive data
 config.ini
