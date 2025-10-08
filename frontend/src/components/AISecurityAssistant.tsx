@@ -23,6 +23,7 @@ import {
   AccordionSummary,
   AccordionDetails
 } from '@mui/material';
+import { apiService } from '../services/apiService';
 import {
   Psychology as PsychologyIcon,
   Search as SearchIcon,
@@ -80,6 +81,8 @@ const AISecurityAssistant: React.FC = () => {
 
   const loadStatistics = async () => {
     try {
+      // Note: This endpoint doesn't exist in the current ai_api.py, but it's called from ai_chat_api.py
+      // For now, we'll use a direct call but this should be added to the ai_api.py
       const response = await fetch('/api/ai/get-statistics');
       const data = await response.json();
       if (data.success) {
@@ -92,6 +95,8 @@ const AISecurityAssistant: React.FC = () => {
 
   const loadLatestThreats = async () => {
     try {
+      // Note: This endpoint doesn't exist in the current ai_api.py
+      // For now, we'll use a direct call but this should be added to the ai_api.py
       const response = await fetch('/api/ai/get-latest-threats?limit=5');
       const data = await response.json();
       if (data.success) {
@@ -116,17 +121,12 @@ const AISecurityAssistant: React.FC = () => {
 
   const analyzeTarget = async () => {
     if (!target) return;
-    
+
     setLoading(true);
     try {
-      const response = await fetch('/api/ai/analyze-target', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ target: { host: target, port: 80 } })
-      });
-      const data = await response.json();
-      if (data.success) {
-        setAnalysis(data.analysis);
+      const response = await apiService.analyzeTarget({ host: target, port: 80 });
+      if (response.success && response.data) {
+        setAnalysis(response.data);
       }
     } catch (error) {
       console.error('Error analyzing target:', error);
@@ -137,20 +137,12 @@ const AISecurityAssistant: React.FC = () => {
 
   const getAttackGuidance = async () => {
     if (!attackType || !target) return;
-    
+
     setLoading(true);
     try {
-      const response = await fetch('/api/ai/get-attack-guidance', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          attack_type: attackType, 
-          target: { host: target, port: 80 } 
-        })
-      });
-      const data = await response.json();
-      if (data.success) {
-        setGuidance(data.guidance);
+      const response = await apiService.getAttackGuidance(attackType, { host: target, port: 80 });
+      if (response.success && response.data) {
+        setGuidance(response.data);
       }
     } catch (error) {
       console.error('Error getting guidance:', error);
@@ -161,24 +153,17 @@ const AISecurityAssistant: React.FC = () => {
 
   const predictSuccess = async () => {
     if (!attackType || !target) return;
-    
+
     setLoading(true);
     try {
-      const response = await fetch('/api/ai/predict-success', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          attack_config: { 
-            type: attackType, 
-            target: { host: target, port: 80 },
-            request_count: 50,
-            concurrent_requests: 5
-          }
-        })
+      const response = await apiService.predictAttackSuccess({
+        type: attackType,
+        target: { host: target, port: 80 },
+        request_count: 50,
+        concurrent_requests: 5
       });
-      const data = await response.json();
-      if (data.success) {
-        setPrediction(data.prediction);
+      if (response.success && response.data) {
+        setPrediction(response.data);
       }
     } catch (error) {
       console.error('Error predicting success:', error);
@@ -189,21 +174,12 @@ const AISecurityAssistant: React.FC = () => {
 
   const generatePayloads = async () => {
     if (!attackType || !target) return;
-    
+
     setLoading(true);
     try {
-      const response = await fetch('/api/ai/generate-payloads', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          attack_type: attackType, 
-          target_info: { host: target, port: 80 },
-          count: 10
-        })
-      });
-      const data = await response.json();
-      if (data.success) {
-        setPayloads(data.payloads);
+      const response = await apiService.generatePayloads(attackType, { host: target, port: 80 }, 10);
+      if (response.success && response.data) {
+        setPayloads(response.data);
       }
     } catch (error) {
       console.error('Error generating payloads:', error);
@@ -214,17 +190,12 @@ const AISecurityAssistant: React.FC = () => {
 
   const searchReferences = async () => {
     if (!query) return;
-    
+
     setLoading(true);
     try {
-      const response = await fetch('/api/ai/search-reference', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query })
-      });
-      const data = await response.json();
-      if (data.success) {
-        setReferences(data.references);
+      const response = await apiService.searchReferences(query);
+      if (response.success && response.data) {
+        setReferences(response.data);
       }
     } catch (error) {
       console.error('Error searching references:', error);
@@ -235,28 +206,21 @@ const AISecurityAssistant: React.FC = () => {
 
   const generateReport = async () => {
     if (!analysis && !guidance && !prediction) return;
-    
+
     setLoading(true);
     try {
-      const response = await fetch('/api/ai/generate-report', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          attack_data: {
-            type: attackType,
-            target: { host: target, port: 80 },
-            results: {
-              analysis,
-              guidance,
-              prediction,
-              vulnerabilities
-            }
-          }
-        })
+      const response = await apiService.generateReport({
+        type: attackType,
+        target: { host: target, port: 80 },
+        results: {
+          analysis,
+          guidance,
+          prediction,
+          vulnerabilities
+        }
       });
-      const data = await response.json();
-      if (data.success) {
-        setReport(data.report);
+      if (response.success && response.data) {
+        setReport(response.data);
       }
     } catch (error) {
       console.error('Error generating report:', error);

@@ -170,6 +170,14 @@ const menuCategories = [
         description: 'Detailed attack analysis',
         badge: null,
       },
+          {
+            path: '/attack-history',
+            label: 'Attack History',
+            icon: DescriptionIcon,
+            description: 'Recent attacks and lite reports',
+            badge: 'NEW',
+            badgeColor: 'info' as const,
+          },
       {
         path: '/scheduler',
         label: 'Attack Scheduler',

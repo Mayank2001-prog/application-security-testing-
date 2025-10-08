@@ -50,6 +50,7 @@ import AILearningChat from './components/AILearningChat';
 import EnhancedAIAnalyzer from './components/EnhancedAIAnalyzer';
 import EnhancedAIAnalyzerV2 from './components/EnhancedAIAnalyzerV2';
 import DashboardTest from './components/DashboardTest';
+import AttackHistory from './components/AttackHistory';
 
 // Services
 import { socketService } from './services/socketService';
@@ -352,6 +353,9 @@ function App() {
                   <VulnerabilityScanner 
                     onShowNotification={showNotification}
                   />
+                } />
+                <Route path="/attack-history" element={
+                  <AttackHistory />
                 } />
                 <Route path="/documentation" element={
                   <Documentation />

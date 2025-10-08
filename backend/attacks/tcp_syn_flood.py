@@ -128,6 +128,7 @@ class TCPSynFloodAttack(BaseAttack):
             payload_size = self.params.get('payload_size', 0)
             use_random_source_ip = self.params.get('use_random_source_ip', True)
             use_random_source_port = self.params.get('use_random_source_port', True)
+            duration = self.params.get('duration', 0)
             
             print(f"🚀 Starting TCP SYN Flood attack:")
             print(f"   Target: {self.target['host']}:{self.target['port']}")
@@ -136,10 +137,14 @@ class TCPSynFloodAttack(BaseAttack):
             
             # Calculate delay between packets
             delay = 1.0 / packet_rate if packet_rate and packet_rate > 0 else 0.001
+            stop_time = time.time() + duration if duration and duration > 0 else None
             
             # Create and send packets
             for i in range(packet_count):
                 if not self.is_running:
+                    break
+                if stop_time and time.time() >= stop_time:
+                    print("⏰ Duration reached, stopping attack (Scapy mode)")
                     break
                 
                 # Prepare source IP and port
@@ -224,6 +229,7 @@ class TCPSynFloodAttack(BaseAttack):
             payload_size = self.params.get('payload_size', 0)
             use_random_source_ip = self.params.get('use_random_source_ip', True)
             use_random_source_port = self.params.get('use_random_source_port', True)
+            duration = self.params.get('duration', 0)
             
             print(f"🚀 Starting TCP SYN Flood attack (Raw Sockets):")
             print(f"   Target: {self.target['host']}:{self.target['port']}")
@@ -231,6 +237,7 @@ class TCPSynFloodAttack(BaseAttack):
             
             # Calculate delay between packets
             delay = 1.0 / packet_rate if packet_rate and packet_rate > 0 else 0.001
+            stop_time = time.time() + duration if duration and duration > 0 else None
             
             # Create raw socket
             try:
@@ -252,6 +259,9 @@ class TCPSynFloodAttack(BaseAttack):
                 # Create and send packets
                 for i in range(packet_count):
                     if not self.is_running:
+                        break
+                    if stop_time and time.time() >= stop_time:
+                        print("⏰ Duration reached, stopping attack (Raw Sockets mode)")
                         break
                     
                     # Prepare source IP and port
@@ -319,6 +329,7 @@ class TCPSynFloodAttack(BaseAttack):
             # Get parameters
             packet_count = self.params.get('packet_count', 10000)
             packet_rate = self.params.get('packet_rate', 1000)
+            duration = self.params.get('duration', 0)
             
             print(f"🚀 Starting TCP SYN Flood attack (HTTP Mode for Server Metrics):")
             print(f"   Target: {self.target['host']}:{self.target['port']}")
@@ -326,6 +337,7 @@ class TCPSynFloodAttack(BaseAttack):
             
             # Calculate delay between requests
             delay = 1.0 / packet_rate if packet_rate and packet_rate > 0 else 0.001
+            stop_time = time.time() + duration if duration and duration > 0 else None
             
             # Extract host from target
             target_host = self._extract_host_from_target(self.target['host'])
@@ -341,6 +353,8 @@ class TCPSynFloodAttack(BaseAttack):
                 """Send a single HTTP request"""
                 try:
                     if not self.is_running:
+                        return
+                    if stop_time and time.time() >= stop_time:
                         return
                     
                     # Create HTTP request with various paths to simulate real traffic
@@ -394,6 +408,9 @@ class TCPSynFloodAttack(BaseAttack):
             with ThreadPoolExecutor(max_workers=max_workers) as executor:
                 for i in range(packet_count):
                     if not self.is_running:
+                        break
+                    if stop_time and time.time() >= stop_time:
+                        print("⏰ Duration reached, stopping attack (HTTP mode)")
                         break
                     
                     # Submit request

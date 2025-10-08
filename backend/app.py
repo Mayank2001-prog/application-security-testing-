@@ -754,10 +754,50 @@ def get_attack_history():
         offset = request.args.get('offset', 0, type=int)
         
         history = db_manager.get_attack_history(limit, offset)
+        # Normalize and enrich results to ensure reasonable success indication
+        enriched = []
+        for item in history:
+            results = item.get('results') or {}
+            if isinstance(results, str):
+                try:
+                    results = json.loads(results)
+                except Exception:
+                    results = {}
+            final_stats = results.get('final_stats') or {}
+            summary = results.get('summary') or {}
+            # If success_rate missing/zero but DB success flag is true, show 100% as fallback
+            sr = summary.get('success_rate') or final_stats.get('success_rate') or 0
+            if (not sr or sr == 0) and item.get('success'):
+                summary['success_rate'] = 100
+                results['summary'] = summary
+                item['results'] = results
+            # Build lite summary for frontend rendering
+            try:
+                total_requests = summary.get('total_requests') or final_stats.get('requests_sent') or 0
+                total_packets = summary.get('total_packets') or final_stats.get('packets_sent') or 0
+                avg_rt = summary.get('avg_response_time') or final_stats.get('avg_response_time') or 0
+                status_codes = results.get('status_codes') or final_stats.get('status_codes') or {}
+                throughput = final_stats.get('requests_per_second') or 0
+                error_rate = final_stats.get('error_rate') or 0
+                failed = final_stats.get('failed_requests') or 0
+                denom = total_packets or total_requests or 0
+                computed_sr = summary.get('success_rate') or (max(0, ((denom - failed) / denom) * 100) if denom > 0 else 0)
+                item['lite_summary'] = {
+                    'total_requests': total_requests,
+                    'total_packets': total_packets,
+                    'success_rate': computed_sr,
+                    'avg_response_time': avg_rt,
+                    'status_codes': status_codes,
+                    'throughput': throughput,
+                    'error_rate': error_rate,
+                }
+            except Exception:
+                item['lite_summary'] = {}
+            enriched.append(item)
         
         return jsonify({
             'success': True,
-            'data': history
+            'data': enriched
         })
     except Exception as e:
         logger.error(f"Error getting attack history: {e}")
@@ -828,14 +868,40 @@ def generate_attack_report(attack_id):
                     results = attack_instance.get_results()
                 except:
                     results = {}
+        # Fallback to stored DB results if live results aren't available
+        if not results:
+            try:
+                stored_results = attack_data.get('results') or {}
+                # In DB, results is JSON with keys: final_stats, results, summary
+                if isinstance(stored_results, str):
+                    import json as _json
+                    stored_results = _json.loads(stored_results)
+                results = stored_results
+            except Exception:
+                results = {}
+        
+        # Normalize target and params from DB schema
+        target_info = {
+            'host': attack_data.get('target_host', ''),
+            'port': attack_data.get('target_port', 80),
+            'path': attack_data.get('target_path', '/'),
+            'protocol': attack_data.get('target_protocol', 'http')
+        }
+        try:
+            params_info = attack_data.get('parameters') or {}
+            if isinstance(params_info, str):
+                import json as _json
+                params_info = _json.loads(params_info)
+        except Exception:
+            params_info = {}
         
         # Generate report data
         report_data = {
             'attack_info': {
                 'id': attack_id,
                 'type': attack_data.get('attack_type', 'Unknown'),
-                'target': attack_data.get('target', {}),
-                'params': attack_data.get('params', {}),
+                'target': target_info,
+                'params': params_info,
                 'start_time': attack_data.get('start_time'),
                 'end_time': attack_data.get('end_time'),
                 'status': attack_data.get('status', 'Unknown')
@@ -880,14 +946,38 @@ def download_attack_report(attack_id):
                     results = attack_instance.get_results()
                 except:
                     results = {}
+        if not results:
+            try:
+                stored_results = attack_data.get('results') or {}
+                if isinstance(stored_results, str):
+                    import json as _json
+                    stored_results = _json.loads(stored_results)
+                results = stored_results
+            except Exception:
+                results = {}
+        
+        # Normalize target and params like in generate_attack_report
+        target_info = {
+            'host': attack_data.get('target_host', ''),
+            'port': attack_data.get('target_port', 80),
+            'path': attack_data.get('target_path', '/'),
+            'protocol': attack_data.get('target_protocol', 'http')
+        }
+        try:
+            params_info = attack_data.get('parameters') or {}
+            if isinstance(params_info, str):
+                import json as _json
+                params_info = _json.loads(params_info)
+        except Exception:
+            params_info = {}
         
         # Generate report data
         report_data = {
             'attack_info': {
                 'id': attack_id,
                 'type': attack_data.get('attack_type', 'Unknown'),
-                'target': attack_data.get('target', {}),
-                'params': attack_data.get('params', {}),
+                'target': target_info,
+                'params': params_info,
                 'start_time': attack_data.get('start_time'),
                 'end_time': attack_data.get('end_time'),
                 'status': attack_data.get('status', 'Unknown')

@@ -149,6 +149,168 @@ class ApiService {
     }
   }
 
+  async getAttackAnalyzeReport(attackId: string): Promise<ApiResponse<any>> {
+    try {
+      const response = await this.api.get(`/api/attack-report/${attackId}`);
+      return response.data;
+    } catch (error) {
+      console.error('Error generating attack analyze report:', error);
+      throw error;
+    }
+  }
+
+  async downloadAttackReport(attackId: string, format: 'json' | 'pdf' = 'json'): Promise<Blob> {
+    try {
+      const response = await this.api.get(`/api/attack-report/${attackId}/download`, {
+        params: { format },
+        responseType: 'blob',
+      });
+      return response.data as Blob;
+    } catch (error) {
+      console.error('Error downloading attack report:', error);
+      throw error;
+    }
+  }
+
+  // AI Chat API methods
+  async sendChatMessage(message: string, sessionId: string = 'default'): Promise<ApiResponse<any>> {
+    try {
+      const response: AxiosResponse<ApiResponse<any>> = await this.api.post('/api/ai/chat/message', {
+        message,
+        session_id: sessionId
+      });
+      return response.data;
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getChatHistory(sessionId: string, limit: number = 20): Promise<ApiResponse<any>> {
+    try {
+      const response: AxiosResponse<ApiResponse<any>> = await this.api.get(`/api/ai/chat/history/${sessionId}?limit=${limit}`);
+      return response.data;
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getLearningStats(): Promise<ApiResponse<any>> {
+    try {
+      const response: AxiosResponse<ApiResponse<any>> = await this.api.get('/api/ai/chat/stats');
+      return response.data;
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async learnFromAttack(attackType: string, target: any, results: any, sessionId: string = 'default'): Promise<ApiResponse<any>> {
+    try {
+      const response: AxiosResponse<ApiResponse<any>> = await this.api.post('/api/ai/chat/learn-from-attack', {
+        attack_type: attackType,
+        target,
+        results,
+        session_id: sessionId
+      });
+      return response.data;
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getPersonalizedGuidance(attackType: string, target: any, sessionId: string = 'default'): Promise<ApiResponse<any>> {
+    try {
+      const response: AxiosResponse<ApiResponse<any>> = await this.api.post('/api/ai/chat/get-personalized-guidance', {
+        attack_type: attackType,
+        target,
+        session_id: sessionId
+      });
+      return response.data;
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // AI Analysis API methods
+  async analyzeTarget(target: any): Promise<ApiResponse<any>> {
+    try {
+      const response: AxiosResponse<ApiResponse<any>> = await this.api.post('/api/ai/analyze-target', {
+        target
+      });
+      return response.data;
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getAttackGuidance(attackType: string, target: any): Promise<ApiResponse<any>> {
+    try {
+      const response: AxiosResponse<ApiResponse<any>> = await this.api.post('/api/ai/get-attack-guidance', {
+        attack_type: attackType,
+        target
+      });
+      return response.data;
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async predictAttackSuccess(attackConfig: any): Promise<ApiResponse<any>> {
+    try {
+      const response: AxiosResponse<ApiResponse<any>> = await this.api.post('/api/ai/predict-success', {
+        attack_config: attackConfig
+      });
+      return response.data;
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async generatePayloads(attackType: string, targetInfo: any, count: number = 10): Promise<ApiResponse<any>> {
+    try {
+      const response: AxiosResponse<ApiResponse<any>> = await this.api.post('/api/ai/generate-payloads', {
+        attack_type: attackType,
+        target_info: targetInfo,
+        count
+      });
+      return response.data;
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async analyzeVulnerabilities(responseData: any): Promise<ApiResponse<any>> {
+    try {
+      const response: AxiosResponse<ApiResponse<any>> = await this.api.post('/api/ai/analyze-vulnerabilities', {
+        response_data: responseData
+      });
+      return response.data;
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async searchReferences(query: string): Promise<ApiResponse<any>> {
+    try {
+      const response: AxiosResponse<ApiResponse<any>> = await this.api.post('/api/ai/search-reference', {
+        query
+      });
+      return response.data;
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async generateReport(attackData: any): Promise<ApiResponse<any>> {
+    try {
+      const response: AxiosResponse<ApiResponse<any>> = await this.api.post('/api/ai/generate-report', {
+        attack_data: attackData
+      });
+      return response.data;
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
   // Error handling
   private handleError(error: any): ApiResponse {
     if (error.response) {

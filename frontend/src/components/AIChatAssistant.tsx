@@ -27,6 +27,7 @@ import {
   useTheme,
   alpha
 } from '@mui/material';
+import { apiService } from '../services/apiService';
 import {
   Send as SendIcon,
   Psychology as PsychologyIcon,
@@ -84,10 +85,9 @@ const AIChatAssistant: React.FC = () => {
 
   const loadLearningStats = async () => {
     try {
-      const response = await fetch('/api/ai/chat/stats');
-      const data = await response.json();
-      if (data.success) {
-        setLearningStats(data.data);
+      const response = await apiService.getLearningStats();
+      if (response.success && response.data) {
+        setLearningStats(response.data);
       }
     } catch (error) {
       console.error('Error loading learning stats:', error);
@@ -119,32 +119,23 @@ const AIChatAssistant: React.FC = () => {
     setMessages(prev => [...prev, typingMessage]);
 
     try {
-      const response = await fetch('/api/ai/chat/message', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: inputMessage,
-          session_id: sessionId
-        })
-      });
+      const response = await apiService.sendChatMessage(inputMessage, sessionId);
 
-      const data = await response.json();
-
-      if (data.success) {
+      if (response.success && response.data) {
         // Remove typing indicator
         setMessages(prev => prev.filter(msg => !msg.isTyping));
-        
+
         const aiMessage: Message = {
           id: `ai_${Date.now()}`,
           type: 'ai',
-          message: data.data.response,
-          timestamp: data.data.timestamp,
-          tags: data.data.context?.map((c: any) => c.type) || []
+          message: response.data.response,
+          timestamp: response.data.timestamp,
+          tags: response.data.context?.map((c: any) => c.type) || []
         };
 
         setMessages(prev => [...prev, aiMessage]);
       } else {
-        throw new Error(data.error || 'Failed to get response');
+        throw new Error(response.error || 'Failed to get response');
       }
     } catch (error) {
       console.error('Error sending message:', error);
