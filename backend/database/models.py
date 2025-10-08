@@ -125,17 +125,25 @@ class DatabaseManager:
             print(f"Error saving attack: {e}")
             return False
     
-    def get_attack_history(self, limit: int = 100, offset: int = 0) -> List[Dict[str, Any]]:
+    def get_attack_history(self, limit: int = 100, offset: int = 0, attack_type: str = None) -> List[Dict[str, Any]]:
         """Get attack history from database"""
         try:
             conn = sqlite3.connect(self.db_path)
             cursor = conn.cursor()
-            
-            cursor.execute('''
-                SELECT * FROM attacks 
-                ORDER BY created_at DESC 
-                LIMIT ? OFFSET ?
-            ''', (limit, offset))
+
+            if attack_type:
+                cursor.execute('''
+                    SELECT * FROM attacks
+                    WHERE attack_type = ?
+                    ORDER BY created_at DESC
+                    LIMIT ? OFFSET ?
+                ''', (attack_type, limit, offset))
+            else:
+                cursor.execute('''
+                    SELECT * FROM attacks
+                    ORDER BY created_at DESC
+                    LIMIT ? OFFSET ?
+                ''', (limit, offset))
             
             columns = [description[0] for description in cursor.description]
             attacks = []

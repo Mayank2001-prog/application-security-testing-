@@ -752,8 +752,9 @@ def get_attack_history():
     try:
         limit = request.args.get('limit', 100, type=int)
         offset = request.args.get('offset', 0, type=int)
-        
-        history = db_manager.get_attack_history(limit, offset)
+        attack_type = request.args.get('attack_type', None)
+
+        history = db_manager.get_attack_history(limit, offset, attack_type)
         # Normalize and enrich results to ensure reasonable success indication
         enriched = []
         for item in history:
@@ -861,6 +862,8 @@ def generate_attack_report(attack_id):
         
         # Get attack results if available
         results = {}
+        attack_instance = None
+
         if attack_id in active_attacks:
             attack_instance = active_attacks[attack_id].get('instance')
             if attack_instance and hasattr(attack_instance, 'get_results'):
@@ -868,6 +871,7 @@ def generate_attack_report(attack_id):
                     results = attack_instance.get_results()
                 except:
                     results = {}
+
         # Fallback to stored DB results if live results aren't available
         if not results:
             try:
@@ -879,6 +883,45 @@ def generate_attack_report(attack_id):
                 results = stored_results
             except Exception:
                 results = {}
+
+        # Generate enhanced analysis for completed attacks
+        if results and 'final_stats' in results:
+            try:
+                # Create a temporary attack instance for analysis
+                attack_type = attack_data.get('attack_type', '')
+                temp_instance = None
+
+                if attack_type == 'icmp_flood':
+                    from attacks.icmp_flood import ICMPFloodAttack
+                    temp_instance = ICMPFloodAttack()
+                elif attack_type == 'http_flood':
+                    from attacks.http_flood import HTTPFloodAttack
+                    temp_instance = HTTPFloodAttack()
+                elif attack_type == 'tcp_syn_flood':
+                    from attacks.tcp_syn_flood import TCPSynFloodAttack
+                    temp_instance = TCPSynFloodAttack()
+                elif attack_type == 'udp_flood':
+                    from attacks.udp_flood import UDPFloodAttack
+                    temp_instance = UDPFloodAttack()
+
+                if temp_instance:
+                    # Set the stored stats for analysis
+                    temp_instance.stats = results.get('final_stats', {})
+
+                    # Generate enhanced analysis
+                    attack_analysis = temp_instance._analyze_attack_execution(temp_instance.stats)
+                    root_cause_analysis = temp_instance._analyze_root_cause(temp_instance.stats)
+                    protection_analysis = temp_instance._analyze_server_protection(temp_instance.stats)
+                    execution_analysis = temp_instance._analyze_execution_method(temp_instance.stats)
+
+                    # Add analysis to results
+                    results['attack_execution_analysis'] = attack_analysis
+                    results['root_cause_analysis'] = root_cause_analysis
+                    results['server_protection_analysis'] = protection_analysis
+                    results['execution_method_analysis'] = execution_analysis
+
+            except Exception as e:
+                logger.warning(f"Could not generate enhanced analysis: {e}")
         
         # Normalize target and params from DB schema
         target_info = {
