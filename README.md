@@ -1,32 +1,32 @@
-# DoS/DDoS Testing Application
+# Application Testing Attacks
 
-A comprehensive security testing application for simulating and testing various DoS/DDoS attack scenarios.
+A comprehensive web application security testing platform with AI-powered vulnerability analysis and automated attack execution.
 
-## 🚨 **IMPORTANT DISCLAIMER**
-This application is designed for **AUTHORIZED SECURITY TESTING ONLY**. 
-- Use only on systems you own or have explicit permission to test
-- Never use against production systems without proper authorization
-- This tool is for educational and security research purposes
+## Features
 
-## 🏗️ Architecture
+- **AI-Powered Analysis** - Intelligent vulnerability detection and website analysis
+- **Automated Attacks** - SQL injection, XSS, and other security testing
+- **Web Crawling** - Automated website discovery and form analysis
+- **Real-time Monitoring** - Live attack progress and results tracking
+- **Educational Guidance** - Step-by-step attack execution with explanations
 
+## Quick Start
+
+### Prerequisites
+
+- Node.js 16+ and npm
+- Python 3.8+
+- Git
+
+### Installation
+
+1. **Clone the repository**
+```bash
+git clone <repository-url>
+cd application-testing-attacks
 ```
-attack/
-├── backend/                 # Python Flask API
-│   ├── app.py             # Main Flask application
-│   ├── attacks/           # Attack simulation modules
-│   ├── monitoring/        # Real-time monitoring
-│   └── requirements.txt   # Python dependencies
-├── frontend/              # React application
-│   ├── src/              # React source code
-│   ├── public/           # Static assets
-│   └── package.json      # Node dependencies
-└── docs/                 # Documentation
-```
 
-## 🚀 Quick Start
-
-### Backend Setup
+2. **Backend Setup**
 ```bash
 cd backend
 python -m venv venv
@@ -35,68 +35,85 @@ pip install -r requirements.txt
 python app.py
 ```
 
-### Frontend Setup
+3. **Frontend Setup**
 ```bash
 cd frontend
 npm install
 npm start
 ```
 
-### Using Localtunnel (as per your preference)
-```bash
-# Backend (Port 5000)
-npx localtunnel --port 5000
+4. **Access the application**
+- Frontend: http://localhost:3000
+- Backend API: http://localhost:5000
 
-# Frontend (Port 3000)
-npx localtunnel --port 3000
+## Usage
+
+1. Open http://localhost:3000
+2. Navigate to "Enhanced AI Analyzer"
+3. Enter a target URL
+4. Click "Execute Attack" to start security testing
+5. Monitor real-time results and analysis
+
+## Project Structure
+
+```
+application-testing-attacks/
+├── frontend/                 # React TypeScript frontend
+│   ├── src/
+│   │   ├── components/       # React components
+│   │   ├── services/         # API services
+│   │   └── types/           # TypeScript definitions
+│   └── package.json
+├── backend/                  # Flask Python backend
+│   ├── ai/                  # AI system modules
+│   ├── attacks/             # Attack implementations
+│   ├── auth/                # Authentication
+│   ├── database/            # Database models
+│   └── utils/               # Utility functions
+└── README.md
 ```
 
-## 🎯 Attack Types Supported
+## API Endpoints
 
-1. **HTTP Flood** - HTTP GET/POST request flooding
-2. **TCP SYN Flood** - TCP SYN packet flooding
-3. **UDP Flood** - UDP packet flooding
-4. **ICMP Flood** - ICMP packet flooding
-5. **Slowloris** - Slow HTTP request attack
-6. **DNS Amplification** - DNS query amplification
-7. **Custom Payload** - Custom attack patterns
+### Enhanced Attack API
 
-## 📊 Monitoring Features
+- `POST /api/enhanced-attack/spider-crawl` - Crawl website for vulnerabilities
+- `POST /api/enhanced-attack/full-attack-analysis` - Complete attack analysis
 
-- Real-time attack statistics
-- Network traffic analysis
-- Response time monitoring
-- Attack success rate tracking
-- Logging and reporting
+### AI Analysis API
 
-## 🔒 Security Features
+- `POST /api/ai/analyze-website` - Analyze website for vulnerabilities
+- `POST /api/ai/execute-attack` - Execute specific attack with AI guidance
 
-- Rate limiting
-- Authentication for admin functions
-- Attack validation and safety checks
-- Configurable attack intensity limits
+## Development
 
-## 📝 Usage
+### Frontend Development
+```bash
+cd frontend
+npm install
+npm start
+```
 
-1. Start the backend server
-2. Open the frontend application
-3. Configure target system details
-4. Select attack type and parameters
-5. Monitor real-time results
-6. Generate detailed reports
+### Backend Development
+```bash
+cd backend
+python -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+python app.py
+```
 
-## ⚠️ Safety Guidelines
+## Contributing
 
-- Always test on isolated environments
-- Use virtual machines or test networks
-- Monitor system resources during testing
-- Have emergency stop procedures ready
-- Document all testing activities
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Submit a pull request
 
-## 🛠️ Development
+## License
 
-This application is built with:
-- **Backend**: Python Flask, asyncio, aiohttp
-- **Frontend**: React, TypeScript, Material-UI
-- **Monitoring**: WebSocket, real-time updates
-- **Database**: SQLite for logging and configuration
+This project is licensed under the MIT License.
+
+## Disclaimer
+
+⚠️ **This tool is for educational and authorized testing purposes only. Always ensure you have proper authorization before testing any website or application.**

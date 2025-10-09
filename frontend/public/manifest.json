@@ -1,15 +1,16 @@
 {
-  "short_name": "DoS Tester",
-  "name": "DoS/DDoS Testing Application",
+  "short_name": "Security Tester",
+  "name": "AI-Enhanced Security Testing Platform",
   "icons": [
     {
-      "src": "favicon.ico",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/x-icon"
+      "src": "favicon.svg",
+      "sizes": "32x32",
+      "type": "image/svg+xml"
     }
   ],
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#000000",
-  "background_color": "#ffffff"
+  "theme_color": "#1976d2",
+  "background_color": "#fafafa",
+  "description": "Advanced security testing platform with AI-powered analysis"
 }

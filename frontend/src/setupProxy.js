@@ -11,9 +11,9 @@ module.exports = function(app) {
     })
   );
 
-  // Proxy backend API endpoints
+  // Proxy backend API endpoints (only API calls, not React routes)
   app.use(
-    ['/health', '/system', '/attacks', '/attack-types', '/monitoring'],
+    '/api',
     createProxyMiddleware({
       target: 'http://localhost:5000',
       changeOrigin: true,
