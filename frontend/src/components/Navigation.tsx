@@ -43,7 +43,7 @@ import {
   PlayArrow as PlayIcon,
 } from '@mui/icons-material';
 
-const drawerWidth = 280;
+const drawerWidth = 240;
 
 // Organized menu structure with categories
 const menuCategories = [
@@ -90,6 +90,14 @@ const menuCategories = [
         icon: BugIcon,
         description: 'Automated vulnerability discovery',
         badge: null,
+      },
+      {
+        path: '/ajax-spider',
+        label: 'AJAX Spider',
+        icon: BugIcon,
+        description: 'Discover hidden endpoints and AJAX calls',
+        badge: 'FAST',
+        badgeColor: 'success' as const,
       },
     ],
   },
@@ -260,20 +268,22 @@ const Navigation: React.FC = () => {
     >
       <Box sx={{ overflow: 'auto', mt: 8 }}>
         {/* Security Warning Header */}
-        <Box sx={{ 
-          p: 3, 
+        <Box sx={{
+          p: 2,
           textAlign: 'center',
-          background: `linear-gradient(135deg, ${theme.palette.warning.main}15, ${theme.palette.error.main}15)`,
-          border: `1px solid ${theme.palette.warning.main}30`,
-          borderRadius: 2,
-          mx: 2,
-          mb: 3
+          background: `linear-gradient(135deg, ${theme.palette.warning.main}20, ${theme.palette.error.main}10)`,
+          border: `1px solid ${theme.palette.warning.main}40`,
+          borderRadius: 1,
+          mx: 1.5,
+          mb: 2
         }}>
-          <WarningIcon color="warning" sx={{ fontSize: 32, mb: 1 }} />
-          <Typography variant="overline" color="warning.main" display="block" sx={{ fontWeight: 600 }}>
-            AUTHORIZED TESTING ONLY
-          </Typography>
-          <Typography variant="caption" color="text.secondary" display="block">
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 0.5 }}>
+            <WarningIcon color="warning" sx={{ fontSize: 20, mr: 1 }} />
+            <Typography variant="caption" color="warning.main" sx={{ fontWeight: 600 }}>
+              AUTHORIZED TESTING ONLY
+            </Typography>
+          </Box>
+          <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem', lineHeight: 1.2 }}>
             Use only on systems you own or have explicit permission to test
           </Typography>
         </Box>
@@ -281,27 +291,28 @@ const Navigation: React.FC = () => {
         {/* Navigation Menu with Categories */}
         <Box sx={{ px: 1 }}>
           {menuCategories.map((category) => (
-            <Box key={category.title} sx={{ mb: 2 }}>
+            <Box key={category.title} sx={{ mb: 1.5 }}>
               {/* Category Header */}
               <ListItemButton
                 onClick={() => toggleCategory(category.title)}
                 sx={{
-                  borderRadius: 2,
-                  mb: 1,
-                  backgroundColor: expandedCategories[category.title] 
-                    ? theme.palette.primary.main + '20' 
+                  borderRadius: 1.5,
+                  mb: 0.5,
+                  py: 1,
+                  backgroundColor: expandedCategories[category.title]
+                    ? theme.palette.primary.main + '20'
                     : 'transparent',
                   '&:hover': {
                     backgroundColor: theme.palette.primary.main + '10',
                   },
                 }}
               >
-                <ListItemIcon sx={{ minWidth: 36 }}>
+                <ListItemIcon sx={{ minWidth: 32 }}>
                   {expandedCategories[category.title] ? <ExpandLessIcon /> : <ExpandMoreIcon />}
                 </ListItemIcon>
-                <ListItemText 
+                <ListItemText
                   primary={
-                    <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.8rem' }}>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.75rem' }}>
                       {category.title.toUpperCase()}
                     </Typography>
                   }
@@ -310,11 +321,11 @@ const Navigation: React.FC = () => {
 
               {/* Category Items */}
               <Collapse in={expandedCategories[category.title]} timeout="auto" unmountOnExit>
-                <List dense sx={{ pl: 2 }}>
+                <List dense sx={{ pl: 1.5 }}>
                   {category.items.map((item) => {
                     const IconComponent = item.icon;
                     const isActive = location.pathname === item.path;
-                    
+
                     return (
                       <Tooltip
                         key={item.path}
@@ -322,21 +333,21 @@ const Navigation: React.FC = () => {
                         placement="right"
                         arrow
                       >
-                        <ListItem disablePadding sx={{ mb: 0.5 }}>
+                        <ListItem disablePadding sx={{ mb: 0.3 }}>
                           <ListItemButton
                             onClick={() => handleNavigation(item.path)}
                             selected={isActive}
                             sx={{
-                              borderRadius: 2,
-                              py: 1,
-                              px: 2,
+                              borderRadius: 1.5,
+                              py: 0.8,
+                              px: 1.5,
                               transition: theme.transitions.create(['background-color', 'color', 'transform'], {
                                 duration: theme.transitions.duration.short,
                               }),
                               '&.Mui-selected': {
                                 backgroundColor: 'primary.main',
                                 color: 'white',
-                                transform: 'translateX(4px)',
+                                transform: 'translateX(3px)',
                                 '&:hover': {
                                   backgroundColor: 'primary.dark',
                                 },
@@ -348,17 +359,17 @@ const Navigation: React.FC = () => {
                                 },
                               },
                               '&:hover': {
-                                backgroundColor: isActive 
-                                  ? 'primary.dark' 
+                                backgroundColor: isActive
+                                  ? 'primary.dark'
                                   : theme.palette.action.hover,
-                                transform: isActive ? 'translateX(4px)' : 'translateX(2px)',
+                                transform: isActive ? 'translateX(3px)' : 'translateX(2px)',
                               },
                             }}
                           >
                             <ListItemIcon
                               sx={{
                                 color: isActive ? 'white' : 'inherit',
-                                minWidth: 36,
+                                minWidth: 32,
                                 transition: theme.transitions.create('color', {
                                   duration: theme.transitions.duration.short,
                                 }),
@@ -366,14 +377,14 @@ const Navigation: React.FC = () => {
                             >
                               <IconComponent fontSize="small" />
                             </ListItemIcon>
-                            <ListItemText 
+                            <ListItemText
                               primary={
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                  <Typography 
-                                    variant="body2" 
-                                    sx={{ 
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
+                                  <Typography
+                                    variant="body2"
+                                    sx={{
                                       fontWeight: isActive ? 600 : 400,
-                                      fontSize: '0.875rem',
+                                      fontSize: '0.8rem',
                                     }}
                                   >
                                     {item.label}
@@ -383,9 +394,9 @@ const Navigation: React.FC = () => {
                                       label={item.badge}
                                       size="small"
                                       color={item.badgeColor || 'primary'}
-                                      sx={{ 
-                                        height: 20, 
-                                        fontSize: '0.65rem',
+                                      sx={{
+                                        height: 18,
+                                        fontSize: '0.6rem',
                                         fontWeight: 600,
                                       }}
                                     />
@@ -404,70 +415,20 @@ const Navigation: React.FC = () => {
           ))}
         </Box>
 
-        <Divider sx={{ mx: 2, my: 3 }} />
-
-        {/* Quick Actions */}
-        <Box sx={{ px: 2, mb: 3 }}>
-          <Typography variant="overline" color="text.secondary" sx={{ mb: 2, display: 'block' }}>
-            Quick Actions
-          </Typography>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <Button
-              variant="contained"
-              size="small"
-              startIcon={<PlayIcon />}
-              onClick={() => navigate('/enhanced-ai-analyzer')}
-              sx={{ 
-                justifyContent: 'flex-start',
-                textTransform: 'none',
-                fontWeight: 500,
-              }}
-            >
-              Start AI Analysis
-            </Button>
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={<SpeedIcon />}
-              onClick={() => navigate('/attacks')}
-              sx={{ 
-                justifyContent: 'flex-start',
-                textTransform: 'none',
-                fontWeight: 500,
-              }}
-            >
-              Launch Attack
-            </Button>
-          </Box>
-        </Box>
-
         {/* Footer Info */}
-        <Box sx={{ 
-          p: 2, 
+        <Box sx={{
+          p: 1.2,
           textAlign: 'center',
           backgroundColor: isDarkMode ? '#1a1a1a' : '#f5f5f5',
-          borderRadius: 2,
-          mx: 2,
-          mb: 2
+          borderRadius: 1,
+          mx: 1.5,
+          mt: 1.5
         }}>
-          <Typography variant="caption" color="text.secondary" display="block" sx={{ fontWeight: 500 }}>
+          <Typography variant="caption" color="text.secondary" display="block" sx={{ fontWeight: 500, fontSize: '0.7rem' }}>
             Security Testing Platform
           </Typography>
-          <Typography variant="caption" color="text.secondary" display="block">
+          <Typography variant="caption" color="text.secondary" display="block" sx={{ fontSize: '0.65rem' }}>
             v2.1.0 - AI Enhanced
-          </Typography>
-          <Typography 
-            variant="caption" 
-            color="text.secondary" 
-            display="block"
-            sx={{ 
-              mt: 1, 
-              fontSize: '0.65rem',
-              opacity: 0.7,
-              fontStyle: 'italic'
-            }}
-          >
-            {isDarkMode ? '🌙 Dark Mode' : '☀️ Light Mode'}
           </Typography>
         </Box>
       </Box>

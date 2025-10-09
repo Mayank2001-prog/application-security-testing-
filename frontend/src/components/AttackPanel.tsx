@@ -41,6 +41,7 @@ import {
   Download as DownloadIcon,
   PictureAsPdf as PdfIcon,
   Assessment as AssessmentIcon,
+  Shield as ShieldIcon,
 } from '@mui/icons-material';
 import AttackMonitor from './AttackMonitor';
 import AttackReportGenerator from './AttackReportGenerator';
@@ -178,20 +179,18 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
   useEffect(() => {
     loadAttackTypes();
     loadActiveAttacks(); // Load active attacks on component mount
-    
-    // Set up socket connection
-    socketService.connect();
-    
+
+    // Set up socket event listeners (connection managed by App.tsx)
     socketService.on('attack_update', (data) => {
       console.log('Real-time attack update:', data);
       setAttackStatus(data);
       onAttackUpdate(data);
-      
+
       // Update active attacks for monitoring
       if (data && data.id) {
         setActiveAttacks(prev => {
           const existingIndex = prev.findIndex(a => a && a.id === data.id);
-          
+
           if (existingIndex >= 0) {
             // Update existing attack
             const updated = [...prev];
@@ -203,7 +202,7 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
           }
         });
       }
-      
+
       // Update results if available
       if (data.results) {
         setAttackResults(data.results);
@@ -214,12 +213,21 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
       setSocketConnected(true);
     });
 
-    socketService.on('disconnect', () => {
+    socketService.on('disconnected', () => {
+      setSocketConnected(false);
+    });
+
+    socketService.on('connect_error', (error) => {
+      console.error('Socket connection error:', error);
       setSocketConnected(false);
     });
 
     return () => {
-      socketService.disconnect();
+      // Don't disconnect here - managed by App.tsx
+      socketService.off('attack_update');
+      socketService.off('connect');
+      socketService.off('disconnected');
+      socketService.off('connect_error');
     };
   }, [loadAttackTypes, onAttackUpdate]);
 
@@ -429,23 +437,27 @@ const AttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, onAttackU
   };
 
   const getAttackCategoryIcon = (type: string) => {
-    if (type.includes('xss') || type.includes('sqli') || type.includes('sql')) {
+    if (type.includes('xss') || type.includes('sqli') || type.includes('sql') || type.includes('enhanced')) {
       return <BugIcon />;
     } else if (type.includes('brute') || type.includes('auth') || type.includes('credential')) {
       return <AuthIcon />;
-    } else if (type.includes('flood') || type.includes('syn') || type.includes('udp')) {
+    } else if (type.includes('flood') || type.includes('syn') || type.includes('udp') || type.includes('crawler') || type.includes('analysis')) {
       return <SecurityIcon />;
+    } else if (type.includes('mobile') || type.includes('api') || type.includes('waf') || type.includes('vulnerability')) {
+      return <ShieldIcon />;
     }
     return <SecurityIcon />;
   };
 
   const getAttackCategoryColor = (type: string) => {
-    if (type.includes('xss') || type.includes('sqli') || type.includes('sql')) {
+    if (type.includes('xss') || type.includes('sqli') || type.includes('sql') || type.includes('enhanced')) {
       return 'error';
     } else if (type.includes('brute') || type.includes('auth') || type.includes('credential')) {
       return 'warning';
-    } else if (type.includes('flood') || type.includes('syn') || type.includes('udp')) {
+    } else if (type.includes('flood') || type.includes('syn') || type.includes('udp') || type.includes('crawler') || type.includes('analysis')) {
       return 'info';
+    } else if (type.includes('mobile') || type.includes('api') || type.includes('waf') || type.includes('vulnerability')) {
+      return 'secondary';
     }
     return 'default';
   };

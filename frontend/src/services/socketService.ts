@@ -14,21 +14,24 @@ class SocketService {
       }
 
       console.log('🔌 Initiating socket connection to:', url);
-      
+
       this.socket = io(url, {
-        transports: ['polling', 'websocket'],
-        timeout: 10000,
+        transports: ['websocket', 'polling'], // Prioritize websocket
+        timeout: 20000,
         reconnection: true,
         reconnectionAttempts: 5,
-        reconnectionDelay: 2000,
-        reconnectionDelayMax: 10000,
-        forceNew: false,
-        autoConnect: true,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 5000,
+        forceNew: true,
+        autoConnect: false, // Don't auto-connect, we'll connect manually
         upgrade: true,
-        rememberUpgrade: false
+        rememberUpgrade: true
       });
 
       this.setupEventHandlers();
+
+      // Connect manually after setting up handlers
+      this.socket.connect();
       console.log('✅ Socket connection initiated to:', url);
     } catch (error) {
       console.error('❌ Failed to connect to socket server:', error);
@@ -47,12 +50,13 @@ class SocketService {
 
     this.socket.on('connect', () => {
       console.log('✅ Connected to socket server');
-      this.emit('connected', { data: 'Connected to DoS/DDoS Testing Server' });
+      this.emit('connected', { data: 'Connected to Security Testing Server' });
     });
 
     this.socket.on('disconnect', (reason) => {
       console.log('❌ Disconnected from socket server:', reason);
       // Don't emit disconnect event to avoid infinite loops
+      this.emit('disconnected', { reason });
     });
 
     this.socket.on('connect_error', (error) => {
@@ -74,6 +78,10 @@ class SocketService {
       console.log(`🔄 Attempting to reconnect... (${attemptNumber})`);
     });
 
+    this.socket.on('reconnecting', (attemptNumber) => {
+      console.log(`🔄 Reconnecting... (${attemptNumber})`);
+    });
+
     // Handle attack updates
     this.socket.on('attack_update', (data) => {
       console.log('📊 Attack update received:', data);
@@ -88,6 +96,11 @@ class SocketService {
     this.socket.on('attack_list', (data) => {
       console.log('📋 Attack list received:', data);
       this.emit('attack_list', data);
+    });
+
+    // Handle ping/pong for connection health
+    this.socket.on('ping', () => {
+      this.socket?.emit('pong');
     });
   }
 

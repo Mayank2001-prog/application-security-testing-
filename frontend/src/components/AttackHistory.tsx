@@ -120,12 +120,17 @@ const AttackHistory: React.FC = () => {
   const fetchHistory = async () => {
     setLoading(true);
     try {
+      console.log('Fetching attack history...');
       const res = await apiService.getAttackHistory();
+      console.log('Attack history response:', res);
       if (res.success && Array.isArray(res.data)) {
+        console.log('Setting attack rows:', res.data.length, 'attacks');
         setRows(res.data as AttackRow[]);
+      } else {
+        console.log('Invalid response format:', res);
       }
     } catch (e) {
-      // ignore; handled globally elsewhere
+      console.error('Error fetching attack history:', e);
     } finally {
       setLoading(false);
     }

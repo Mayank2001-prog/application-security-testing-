@@ -189,6 +189,14 @@ reports/
 *.pcapng
 attack.db
 
+# Database files (should not be in version control)
+*.db
+*.sqlite
+*.sqlite3
+spider_reports.db
+ai_chat.db
+attacks.db
+
 # Configuration files with sensitive data
 config.ini
 secrets.json

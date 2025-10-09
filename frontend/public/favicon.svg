@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <defs>
+    <linearGradient id="shieldGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#1976d2;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#0d47a1;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+
+  <!-- Shield Background -->
+  <path d="M16 2L3 6v10c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V6l-5-4z"
+        fill="url(#shieldGradient)"
+        stroke="#0d47a1"
+        stroke-width="1"/>
+
+  <!-- Lock Icon -->
+  <rect x="12" y="14" width="8" height="6" rx="1" fill="white" opacity="0.9"/>
+  <path d="M14 14v-2a2 2 0 0 1 4 0v2" stroke="white" stroke-width="1.5" fill="none"/>
+  <circle cx="16" cy="17" r="1" fill="white"/>
+
+  <!-- Security Check Mark -->
+  <path d="M10 20l3 3 6-6"
+        stroke="white"
+        stroke-width="2"
+        fill="none"
+        stroke-linecap="round"
+        stroke-linejoin="round"/>
+</svg>

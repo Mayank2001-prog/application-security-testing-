@@ -198,9 +198,9 @@ const OptimizedAttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, 
 
   useEffect(() => {
     loadAttackTypes();
-    
-    socketService.connect();
-    
+
+    // Socket connection managed by App.tsx - just set up listeners
+
     socketService.on('attack_update', (data) => {
       setAttackStatus(data);
       onAttackUpdate(data);
@@ -228,12 +228,21 @@ const OptimizedAttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, 
       setSocketConnected(true);
     });
 
-    socketService.on('disconnect', () => {
+    socketService.on('disconnected', () => {
+      setSocketConnected(false);
+    });
+
+    socketService.on('connect_error', (error) => {
+      console.error('Socket connection error:', error);
       setSocketConnected(false);
     });
 
     return () => {
-      socketService.disconnect();
+      // Socket connection managed by App.tsx - just remove listeners
+      socketService.off('attack_update');
+      socketService.off('connect');
+      socketService.off('disconnected');
+      socketService.off('connect_error');
     };
   }, [loadAttackTypes, onAttackUpdate]);
 

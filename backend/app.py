@@ -41,6 +41,7 @@ except ImportError as e:
 try:
     from attacks.xss_attack import XSSAttack
     from attacks.sqli_attack import SQLInjectionAttack
+    from attacks.ajax_spider import ajax_spider_attack
     WEB_ATTACKS_AVAILABLE = True
 except ImportError as e:
     print(f"Web application attack modules not available: {e}")
@@ -53,6 +54,9 @@ try:
     from attacks.password_analyzer import PasswordAnalyzer
     from attacks.waf_bypass import WAFBypassTest
     from attacks.vulnerability_scanner import VulnerabilityScanner
+    from attacks.enhanced_web_crawler import EnhancedWebCrawler
+    from attacks.enhanced_sql_injection import EnhancedSQLInjection
+    from attacks.enhanced_full_analysis import EnhancedFullAnalysis
     from ai.ai_api import ai_bp
     from ai.ai_chat_api import ai_chat_bp
     from ai.enhanced_ai_api import ai_bp as enhanced_ai_bp
@@ -102,7 +106,18 @@ app.config['DEBUG'] = os.environ.get('DEBUG', 'True').lower() == 'true'
 CORS(app, resources={r"/*": {"origins": "*"}})
 
 # Initialize SocketIO for real-time updates
-socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
+socketio = SocketIO(
+    app,
+    cors_allowed_origins="*",
+    async_mode='threading',
+    ping_timeout=30,
+    ping_interval=10,
+    transports=['polling'],
+    logger=False,
+    engineio_logger=False,
+    always_connect=True,
+    allow_upgrades=False
+)
 
 # Initialize rate limiter (temporarily disabled for development)
 limiter = Limiter(
@@ -185,7 +200,10 @@ class AttackController:
                 'api_security_advanced': APISecurityAdvanced(),
                 'password_analyzer': PasswordAnalyzer(),
                 'waf_bypass': WAFBypassTest(),
-                'vulnerability_scanner': VulnerabilityScanner()
+                'vulnerability_scanner': VulnerabilityScanner(),
+                'enhanced_web_crawler': EnhancedWebCrawler(),
+                'enhanced_sql_injection': EnhancedSQLInjection(),
+                'enhanced_full_analysis': EnhancedFullAnalysis()
             })
         
         self.attack_threads = {}
@@ -1297,7 +1315,8 @@ def api_docs():
         'attack_categories': {
             'DoS/DDoS': ['http_flood', 'tcp_syn_flood', 'udp_flood', 'icmp_flood', 'slowloris', 'dns_amplification'],
             'Authentication': ['brute_force', 'credential_stuffing', 'auth_protection_test'],
-            'Web Application': ['xss_attack', 'sqli_attack']
+            'Web Application': ['xss_attack', 'sqli_attack', 'enhanced_web_crawler', 'enhanced_sql_injection', 'enhanced_full_analysis'],
+            'Advanced Security': ['mobile_security', 'api_security_advanced', 'password_analyzer', 'waf_bypass', 'vulnerability_scanner']
         },
         'websocket_events': {
             'connect': 'Client connection',
@@ -1330,6 +1349,56 @@ def cleanup_worker():
                 print(f"🧹 Auto-cleaned {cleaned} stale attacks")
         except Exception as e:
             print(f"❌ Cleanup error: {e}")
+
+@app.route('/api/ajax-spider', methods=['POST'])
+def run_ajax_spider_attack():
+    """Run AJAX Spider attack to discover hidden endpoints and AJAX calls"""
+    try:
+        data = request.get_json()
+        
+        if not data:
+            return jsonify({
+                'success': False,
+                'error': 'No data provided'
+            }), 400
+        
+        target_url = data.get('target_url')
+        if not target_url:
+            return jsonify({
+                'success': False,
+                'error': 'target_url is required'
+            }), 400
+        
+        # Validate URL
+        if not target_url.startswith(('http://', 'https://')):
+            target_url = 'https://' + target_url
+        
+        # Get parameters
+        headless = data.get('headless', True)
+        max_depth = data.get('max_depth', 2)
+        max_pages = data.get('max_pages', 30)
+        
+        logger.info(f"Starting AJAX Spider on: {target_url}")
+        
+        # Run the fast AJAX Spider
+        import asyncio
+        result = asyncio.run(ajax_spider_attack.execute_attack(
+            target=target_url,
+            max_depth=max_depth,
+            max_pages=max_pages
+        ))
+        
+        return jsonify({
+            'success': True,
+            'result': result
+        })
+        
+    except Exception as e:
+        logger.error(f"AJAX Spider error: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
 
 # Start cleanup thread
 cleanup_thread = threading.Thread(target=cleanup_worker, daemon=True)
