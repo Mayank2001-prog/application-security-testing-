@@ -1082,8 +1082,270 @@ const OptimizedAttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, 
         </Fade>
       )}
 
-      {/* Live Monitoring Tab */}
-      {activeTab === 1 && (
+      {/* Attack Execution Dashboard - Shows during active attacks */}
+      {(activeAttacks.length > 0 || (attackStatus && attackStatus.status === 'running')) && (
+        <Fade in timeout={300}>
+          <Box sx={{ mb: 3 }}>
+            <Typography variant="h6" gutterBottom sx={{ mb: 3, display: 'flex', alignItems: 'center', gap: 1 }}>
+              <PlayIcon color="success" />
+              Attack Execution Dashboard
+            </Typography>
+
+            <Grid container spacing={3}>
+              {/* Real-time Metrics Cards */}
+              <Grid item xs={12} md={3}>
+                <Card sx={{ background: 'linear-gradient(135deg, #4caf50, #2e7d32)' }}>
+                  <CardContent sx={{ textAlign: 'center', color: 'white' }}>
+                    <Typography variant="h3" component="div">
+                      {activeAttacks.length > 0
+                        ? activeAttacks.reduce((sum, attack) => sum + (attack.metrics?.requests_sent || 0), 0)
+                        : (attackStatus?.stats?.requests_sent || attackStatus?.stats?.packets_sent || 0)
+                      }
+                    </Typography>
+                    <Typography variant="body2">
+                      {activeAttacks.length > 0 ? 'Total Requests Sent' : 'Requests/Packets Sent'}
+                    </Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+
+              <Grid item xs={12} md={3}>
+                <Card sx={{ background: 'linear-gradient(135deg, #2196f3, #1976d2)' }}>
+                  <CardContent sx={{ textAlign: 'center', color: 'white' }}>
+                    <Typography variant="h3" component="div">
+                      {activeAttacks.length > 0
+                        ? (activeAttacks.length > 0
+                            ? Math.round((activeAttacks.reduce((sum, attack) => sum + (attack.metrics?.success_rate || 0), 0) / activeAttacks.length) * 100) / 100
+                            : 0)
+                        : (attackStatus?.stats?.success_rate !== undefined
+                            ? (attackStatus.stats.success_rate * 100).toFixed(1)
+                            : '0.0')
+                      }%
+                    </Typography>
+                    <Typography variant="body2">
+                      Success Rate
+                    </Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+
+              <Grid item xs={12} md={3}>
+                <Card sx={{ background: 'linear-gradient(135deg, #ff9800, #f57c00)' }}>
+                  <CardContent sx={{ textAlign: 'center', color: 'white' }}>
+                    <Typography variant="h3" component="div">
+                      {activeAttacks.length > 0
+                        ? activeAttacks.reduce((sum, attack) => sum + (attack.metrics?.packets_sent || 0), 0)
+                        : (attackStatus?.stats?.packets_sent || attackStatus?.stats?.requests_sent || 0)
+                      }
+                    </Typography>
+                    <Typography variant="body2">
+                      Packets Sent
+                    </Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+
+              <Grid item xs={12} md={3}>
+                <Card sx={{ background: 'linear-gradient(135deg, #9c27b0, #7b1fa2)' }}>
+                  <CardContent sx={{ textAlign: 'center', color: 'white' }}>
+                    <Typography variant="h3" component="div">
+                      {activeAttacks.length > 0
+                        ? `${activeAttacks.reduce((sum, attack) => sum + (attack.metrics?.avg_response_time || 0), 0) / Math.max(activeAttacks.length, 1)}ms`
+                        : `${attackStatus?.stats?.avg_response_time || 0}ms`
+                      }
+                    </Typography>
+                    <Typography variant="body2">
+                      Avg Response Time
+                    </Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+            </Grid>
+
+            {/* Attack Progress Visualization */}
+            <Card sx={{ mt: 3 }}>
+              <CardContent>
+                <Typography variant="h6" gutterBottom>
+                  Attack Progress & Status
+                </Typography>
+
+                {/* Show attackStatus if no activeAttacks */}
+                {activeAttacks.length === 0 && attackStatus && (
+                  <Box sx={{ mb: 3 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                      <Typography variant="subtitle1">
+                        {attackStatus.name || attackStatus.attack_type || 'Current Attack'} - {attackStatus.target || 'Unknown Target'}
+                      </Typography>
+                      <Chip
+                        label={attackStatus.status === 'running' ? 'RUNNING' : attackStatus.status?.toUpperCase() || 'UNKNOWN'}
+                        color={attackStatus.status === 'running' ? 'success' : 'default'}
+                        size="small"
+                      />
+                    </Box>
+
+                    <LinearProgress
+                      variant="determinate"
+                      value={attackStatus.progress || 0}
+                      sx={{
+                        height: 8,
+                        borderRadius: 4,
+                        mb: 2,
+                        '& .MuiLinearProgress-bar': {
+                          backgroundColor: attackStatus.status === 'running' ? '#4caf50' : '#ff9800',
+                          borderRadius: 4,
+                        }
+                      }}
+                    />
+
+                    {attackStatus.stats && (
+                      <Grid container spacing={2} sx={{ mb: 2 }}>
+                        <Grid item xs={6} sm={3}>
+                          <Typography variant="body2" color="text.secondary">Requests</Typography>
+                          <Typography variant="h6">{attackStatus.stats.requests_sent || attackStatus.stats.packets_sent || 0}</Typography>
+                        </Grid>
+                        <Grid item xs={6} sm={3}>
+                          <Typography variant="body2" color="text.secondary">Success Rate</Typography>
+                          <Typography variant="h6" color="success.main">
+                            {attackStatus.stats.success_rate !== undefined
+                              ? `${(attackStatus.stats.success_rate * 100).toFixed(1)}%`
+                              : '0%'}
+                          </Typography>
+                        </Grid>
+                        <Grid item xs={6} sm={3}>
+                          <Typography variant="body2" color="text.secondary">Errors</Typography>
+                          <Typography variant="h6" color="error.main">{attackStatus.stats.errors || 0}</Typography>
+                        </Grid>
+                        <Grid item xs={6} sm={3}>
+                          <Typography variant="body2" color="text.secondary">Duration</Typography>
+                          <Typography variant="h6">{Math.round(attackStatus.stats.duration || 0)}s</Typography>
+                        </Grid>
+                      </Grid>
+                    )}
+
+                    {attackStatus.status === 'running' && (
+                      <Box sx={{ mt: 2 }}>
+                        <Typography variant="body2" color="text.secondary" gutterBottom>
+                          Live Status: Executing attack...
+                        </Typography>
+                        <LinearProgress
+                          variant="indeterminate"
+                          sx={{
+                            height: 4,
+                            borderRadius: 2,
+                            backgroundColor: 'rgba(76, 175, 80, 0.2)',
+                          }}
+                        />
+                      </Box>
+                    )}
+                  </Box>
+                )}
+
+                {/* Show activeAttacks if they exist */}
+                {activeAttacks.map((attack, index) => (
+                  <Box key={attack.id} sx={{ mb: 3 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                      <Typography variant="subtitle1">
+                        {attack.name} - {attack.target}
+                      </Typography>
+                      <Chip
+                        label={attack.status === 'running' ? 'RUNNING' : attack.status.toUpperCase()}
+                        color={attack.status === 'running' ? 'success' : 'default'}
+                        size="small"
+                      />
+                    </Box>
+
+                    <LinearProgress
+                      variant="determinate"
+                      value={attack.progress || 0}
+                      sx={{
+                        height: 8,
+                        borderRadius: 4,
+                        mb: 2,
+                        '& .MuiLinearProgress-bar': {
+                          backgroundColor: attack.status === 'running' ? '#4caf50' : '#ff9800',
+                          borderRadius: 4,
+                        }
+                      }}
+                    />
+
+                    <Grid container spacing={2} sx={{ mb: 2 }}>
+                      <Grid item xs={6} sm={3}>
+                        <Typography variant="body2" color="text.secondary">Requests</Typography>
+                        <Typography variant="h6">{attack.metrics?.requests_sent || 0}</Typography>
+                      </Grid>
+                      <Grid item xs={6} sm={3}>
+                        <Typography variant="body2" color="text.secondary">Success Rate</Typography>
+                        <Typography variant="h6" color="success.main">
+                          {attack.metrics?.success_rate ? `${(attack.metrics.success_rate * 100).toFixed(1)}%` : '0%'}
+                        </Typography>
+                      </Grid>
+                      <Grid item xs={6} sm={3}>
+                        <Typography variant="body2" color="text.secondary">Errors</Typography>
+                        <Typography variant="h6" color="error.main">{attack.metrics?.errors || 0}</Typography>
+                      </Grid>
+                      <Grid item xs={6} sm={3}>
+                        <Typography variant="body2" color="text.secondary">Duration</Typography>
+                        <Typography variant="h6">{attack.execution_time || '0s'}</Typography>
+                      </Grid>
+                    </Grid>
+
+                    {attack.status === 'running' && (
+                      <Box sx={{ mt: 2 }}>
+                        <Typography variant="body2" color="text.secondary" gutterBottom>
+                          Live Status: {attack.current_action || 'Initializing...'}
+                        </Typography>
+                        <LinearProgress
+                          variant="indeterminate"
+                          sx={{
+                            height: 4,
+                            borderRadius: 2,
+                            backgroundColor: 'rgba(76, 175, 80, 0.2)',
+                          }}
+                        />
+                      </Box>
+                    )}
+
+                    {index < activeAttacks.length - 1 && <Divider sx={{ mt: 3 }} />}
+                  </Box>
+                ))}
+
+                {/* Action Buttons */}
+                <Box sx={{ mt: 3, display: 'flex', gap: 2 }}>
+                  <Button
+                    variant="contained"
+                    color="error"
+                    startIcon={<StopIcon />}
+                    onClick={() => activeAttacks.forEach(attack => handleStopAttack(attack.id))}
+                    disabled={activeAttacks.length === 0}
+                  >
+                    Stop All Attacks
+                  </Button>
+
+                  <Button
+                    variant="outlined"
+                    startIcon={<AssessmentIcon />}
+                    onClick={() => {
+                      // Generate report for current attacks
+                      if (activeAttacks.length > 0) {
+                        setSelectedReportAttack(activeAttacks[0].id);
+                        setShowReportGenerator(true);
+                      } else if (attackStatus && attackStatus.id) {
+                        setSelectedReportAttack(attackStatus.id);
+                        setShowReportGenerator(true);
+                      }
+                    }}
+                  >
+                    Generate Report
+                  </Button>
+                </Box>
+              </CardContent>
+            </Card>
+          </Box>
+        </Fade>
+      )}
+
+      {/* Live Monitoring Tab - Shows when no attacks are running */}
+      {activeTab === 1 && activeAttacks.length === 0 && (
         <Fade in timeout={1600}>
           <Box>
             <Typography variant="h6" gutterBottom sx={{ mb: 3, display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -1091,12 +1353,6 @@ const OptimizedAttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, 
               Real-time Attack Monitoring
             </Typography>
             
-            {activeAttacks.length > 0 ? (
-              <AttackMonitor 
-                attacks={activeAttacks}
-                onStopAttack={handleStopAttack}
-              />
-            ) : (
               <Alert severity="info" sx={{ mt: 2 }}>
                 <AlertTitle>No Active Attacks Running</AlertTitle>
                 <Typography variant="body2">
@@ -1105,7 +1361,6 @@ const OptimizedAttackPanel: React.FC<AttackPanelProps> = ({ onShowNotification, 
                   • You'll see detailed stats: requests sent, success rate, response times, etc.
                 </Typography>
               </Alert>
-            )}
           </Box>
         </Fade>
       )}
